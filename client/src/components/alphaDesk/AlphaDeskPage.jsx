@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "../../lib/apiClient";
+import OilIntelligence from "./OilIntelligence";
 
 const C = {
   bg: "#000000",
@@ -353,7 +354,7 @@ export default function AlphaDeskPage({ isElite, tier, isAdmin, onUpgrade }) {
       <div className="ad-mid-grid">
         <section className="ad-panel ad-correlation">
           <SectionTitle kicker="DEPENDENCY / RETURN CORRELATION" aside={<div className="ad-segment">
-            {[30, 60, 90].map(days => <button key={days} className={corrWindow === days ? "active" : ""} onClick={() => setCorrWindow(days)}>{days}D</button>)}
+            {[20, 30, 60, 90, 120].map(days => <button key={days} className={corrWindow === days ? "active" : ""} onClick={() => setCorrWindow(days)}>{days}D</button>)}
           </div>}>Correlation matrix</SectionTitle>
           <p className="ad-panel-desc">Pearson correlation of aligned daily close-to-close returns; cells are N/A when history is insufficient.</p>
           {correlationSymbols.length ? <div className="ad-heat-wrap"><table className="ad-heatmap"><thead><tr><th></th>{correlationSymbols.map(symbol => <th key={symbol}>{symbol}</th>)}</tr></thead><tbody>{correlationSymbols.map(row => <tr key={row}><th>{row}</th>{correlationSymbols.map(column => {
@@ -382,6 +383,8 @@ export default function AlphaDeskPage({ isElite, tier, isAdmin, onUpgrade }) {
           <div className="ad-flow-assets">{safeArray(data.moneyFlow?.crypto).filter(flow => ["BTC", "ETH", "SOL"].includes(flow.symbol)).map(flow => <div key={flow.symbol}><span>{flow.symbol}</span><b className={valid(flow.netSharePct) ? Number(flow.netSharePct) >= 0 ? "is-positive" : "is-negative" : ""}>{valid(flow.netSharePct) ? signedPct(flow.netSharePct) : NA}</b><small>{flow.observations ? `${flow.observations} observations · 30D · ${flow.source}` : "Volume unavailable"}</small></div>)}</div>
         </section>
       </div>
+
+      <OilIntelligence />
 
       {isAdmin && <section className="ad-panel ad-source-panel" data-testid="alpha-desk-admin-health">
         <div><span className="ad-kicker">ADMIN ONLY</span><h2>Source health</h2><p>Operational coverage only; no credentials or secrets are exposed.</p></div>

@@ -61,6 +61,17 @@ export function calculateAlphaAsset(
   const low52Week = yearBars.length ? Math.min(...yearBars.map(bar => bar.l)) : null;
   const ma = (period: number) => closes.length >= period ? average(closes.slice(-period)) : null;
   const ma20 = ma(20), ma50 = ma(50), ma200 = ma(200);
+  const rsiChanges = closes.slice(1).map((close, index) => close - closes[index]);
+  let averageGain = average(rsiChanges.slice(0, 14).map(value => Math.max(value, 0)));
+  let averageLoss = average(rsiChanges.slice(0, 14).map(value => Math.max(-value, 0)));
+  for (const change of rsiChanges.slice(14)) {
+    averageGain = (averageGain! * 13 + Math.max(change, 0)) / 14;
+    averageLoss = (averageLoss! * 13 + Math.max(-change, 0)) / 14;
+  }
+  const rsi14 = rsiChanges.length < 14 ? null
+    : averageGain === 0 && averageLoss === 0 ? 50
+      : averageLoss === 0 ? 100
+        : averageGain === 0 ? 0 : 100 - 100 / (1 + averageGain! / averageLoss!);
   const stopMult = options.stopMult ?? 1;
   const targetMultiples = options.targetMultiples ?? [1.5, 2.5, 4];
   let stop: number | null = null, risk: number | null = null;
@@ -107,7 +118,7 @@ export function calculateAlphaAsset(
     symbol, price, previousClose,
     dayChange: price != null && previousClose ? price - previousClose : null,
     dayChangePct: price != null && previousClose ? (price / previousClose - 1) * 100 : null,
-    atr14: atr, ma20, ma50, ma200, trend,
+    atr14: atr, rsi14, ma20, ma50, ma200, trend,
     realizedVol30: annualizedVol(30), realizedVol90: annualizedVol(90),
     support, resistance, supportBars: supportBars.length, supportLimited: supportBars.length < 30,
     high52Week, low52Week,

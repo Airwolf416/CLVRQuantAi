@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 import { loadAlphaDeskOverview } from "./alphaDesk/data";
+import { loadOilIntelligence } from "./alphaDesk/oilIntelligence";
 import { loadMarketDecisionContext } from "./lib/marketDecisionContext";
 import { BILLING_CURRENCY, BOOKING_PRICES, validatedSubscriptionPrices } from "../shared/billingPricing.js";
 import { ALLOWED_CHECKOUT_LOOKUP_KEYS, BillingCatalogError, resolveAllowedCheckoutPrice } from "./lib/checkoutPricing";
@@ -4037,6 +4038,20 @@ export async function registerRoutes(
     } catch (error: any) {
       console.error("[alpha-desk] overview failed:", error?.message || error);
       return res.status(503).json({ error: "Alpha Desk market data is temporarily unavailable." });
+    }
+  });
+
+  app.get("/api/alpha-desk/oil-intelligence", async (req, res) => {
+    const userId = await requireElite(req, res);
+    if (!userId) return;
+    try {
+      const overview = await loadAlphaDeskOverview();
+      const data = await loadOilIntelligence(overview);
+      res.set("Cache-Control", "private, no-store");
+      return res.json(data);
+    } catch (error: any) {
+      console.error("[oil-intelligence] snapshot unavailable:", error?.message || "upstream error");
+      return res.status(503).json({ error: "Oil intelligence could not be loaded. Retry shortly." });
     }
   });
 

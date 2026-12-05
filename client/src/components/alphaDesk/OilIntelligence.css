@@ -1,0 +1,186 @@
+.oil-intel{--oil-gold:#d4af37;--oil-ink:#e7e2d5;--oil-muted:#918b7c;--oil-line:#29251b;color:var(--oil-ink);font:9px/1.55 'IBM Plex Mono',ui-monospace,SFMono-Regular,monospace;margin-top:12px}
+.oil-intel *{box-sizing:border-box}.oil-intel button{font:inherit}
+.oil-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding:21px 2px 14px;border-top:1px solid #3a3019}
+.oil-kicker,.oil-heading em{color:var(--oil-gold)}.oil-kicker{font-size:8px;letter-spacing:.15em}
+.oil-heading h2{margin:5px 0 4px;font-size:clamp(18px,2.4vw,25px);font-weight:500;letter-spacing:-.055em}.oil-heading h2 em{font-style:normal}
+.oil-heading p,.oil-panel-copy{margin:0;color:#888173;font-size:8px;line-height:1.7}
+.oil-heading-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}.oil-connection{display:flex;align-items:center;gap:6px;font-size:7px;letter-spacing:.08em;color:#a29a87;white-space:nowrap}
+.oil-connection i{width:6px;height:6px;border-radius:50%;background:#8a554d}.oil-connection.connected i{background:#65c8ae}
+.oil-retry,.oil-error button,.oil-empty button{background:#100e09;color:var(--oil-gold);border:1px solid #4a3c1d;padding:6px 10px;font-size:8px;cursor:pointer}
+.oil-retry:disabled,.oil-error button:disabled{opacity:.5;cursor:wait}.oil-panel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.oil-panel{background:#090909;border:1px solid #26231b;padding:13px 14px;min-width:0}
+.oil-panel-head{display:flex;align-items:center;gap:8px;border-bottom:1px solid #211e17;padding-bottom:9px;margin-bottom:10px}
+.oil-index{color:var(--oil-gold);font-size:7px;letter-spacing:.1em}.oil-panel-head h3{margin:0;color:#e3ddce;font-size:12px;font-weight:500;letter-spacing:-.025em}
+.oil-overview,.oil-inventory,.oil-chart-panel,.oil-crossasset,.oil-instrument-panel{grid-column:1/-1}
+.oil-status-banner{display:flex;justify-content:space-between;gap:12px;padding:8px 9px;border:1px solid #302819;background:#0c0b08;align-items:center}
+.oil-status-banner strong{color:#ddc46f;font-size:8px;font-weight:500}.oil-status-banner span{color:#817a6c;font-size:7px;text-align:right}
+.oil-ticker-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#252117;margin-top:8px;border:1px solid #252117}
+.oil-ticker-list>div{display:grid;gap:4px;padding:8px;background:#090909;min-width:0}.oil-ticker-list span{color:#aca591;font-size:7px;min-height:22px}
+.oil-ticker-list b{color:#a18c56;font-size:7px;font-weight:500}.oil-ticker-list small{color:#5e594e;font-size:6px}
+.oil-crosscheck{margin-top:9px;border:1px solid #29251b;padding:9px}.oil-crosscheck-title{display:flex;justify-content:space-between;gap:12px;margin-bottom:7px;color:#8b826d;font-size:7px;letter-spacing:.08em}
+.oil-crosscheck-title b{font-weight:500;color:#d4af37}.oil-fact-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:#27231a;border:1px solid #27231a}
+.oil-fact-row.three{grid-template-columns:repeat(3,minmax(0,1fr))}.oil-fact{background:#0b0a08;padding:8px;display:grid;gap:4px;min-width:0}
+.oil-fact>span{font-size:6px;color:#777061;letter-spacing:.08em;text-transform:uppercase}.oil-fact strong{font-size:9px;font-weight:500;color:#d4cdbd;overflow-wrap:anywhere}
+.oil-fact small{font-size:6px;color:#736c5e}.oil-meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;color:#635e53;font-size:6px;letter-spacing:.04em}
+.oil-meta span{display:flex;gap:4px}.oil-meta b{font-weight:400;color:#9a9280}
+.oil-unknown{display:flex;align-items:flex-start;gap:8px;padding:12px 10px;color:#777163;border:1px dashed #302b20;background:#0a0907;font-size:8px;line-height:1.7}
+.oil-unknown-mark{font-size:11px;color:#8d7950}.oil-unknown.compact{margin-top:9px;padding:7px 8px;font-size:7px}
+.oil-momentum-primary{display:grid;gap:4px;border-left:2px solid #947d3d;padding:2px 0 3px 9px}
+.oil-momentum-primary span,.oil-opec-label{color:#81775e;font-size:6px;letter-spacing:.1em}.oil-momentum-primary strong{color:#d6c16e;font-size:15px;font-weight:500}.oil-momentum-primary small{color:#938b79;font-size:7px}
+.oil-method,.oil-footnote{margin:8px 0 0;color:#716b5e;font-size:7px;line-height:1.65}
+.oil-chart-legend{display:flex;align-items:center;gap:14px;margin:0 0 4px;color:#9b9381;font-size:7px}.oil-chart-legend span{display:flex;align-items:center;gap:5px}
+.oil-chart-legend i{display:inline-block;width:11px;height:2px;background:#d4af37}.oil-chart-legend i.demand{background:#65c8ae}.oil-chart-legend i.balance{background:#c98564}
+.oil-chart-legend small{margin-left:auto;color:#716b5e}.oil-chart{height:178px;min-height:150px;width:100%}
+.oil-inventory-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}.oil-inventory-top>div:first-child{display:grid;gap:3px}
+.oil-source-label{font-size:6px;letter-spacing:.1em;color:#a18c56}.oil-inventory-top strong{font-size:8px;font-weight:500;color:#cfc8b8}
+.oil-period{display:flex;border:1px solid #393222;flex-shrink:0}.oil-period button{padding:5px 7px;border:0;border-right:1px solid #393222;background:#070707;color:#827b6d;font-size:7px;cursor:pointer}
+.oil-period button:last-child{border:0}.oil-period button.active{background:rgba(212,175,55,.14);color:#d4af37}.oil-inventory-momentum{margin:8px 0 2px;color:#8d8574;font-size:7px}
+.oil-inventory-momentum b{color:#d2c28c;font-weight:500}.oil-inventory-momentum span{color:#847b65}
+.oil-history-note{color:#716b5e;font-size:6px;margin:4px 0 9px}.oil-table-scroll{overflow:auto;max-width:100%}
+.oil-history-table,.oil-correlation-table{border-collapse:collapse;width:100%;font-size:7px;min-width:390px}
+.oil-history-table caption{text-align:left;color:#817967;font-size:6px;padding:8px 0 5px}
+.oil-history-table th,.oil-correlation-table th{text-align:left;color:#827a68;font-weight:500;background:#0c0b08;white-space:nowrap}
+.oil-history-table th,.oil-history-table td,.oil-correlation-table th,.oil-correlation-table td{padding:6px 8px;border-bottom:1px solid #211e17}
+.oil-history-table td,.oil-correlation-table td{color:#c4bdad}.oil-correlation-table th:not(:first-child),.oil-correlation-table td{text-align:right}
+.oil-opec-label{margin:0 0 7px}.oil-substatus{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #201e18;padding-top:8px;margin-top:8px;font-size:7px}
+.oil-substatus span{color:#817967}.oil-substatus b{color:#9b927e;font-weight:400;text-align:right}
+.oil-outlook{padding:10px;border:1px solid #514325;background:#0c0a06}.oil-outlook.available{border-color:#3d4935}
+.oil-outlook span,.oil-advisory>span{font-size:6px;letter-spacing:.1em;color:#89784c}.oil-outlook strong{display:block;margin:4px 0;color:#e0c96f;font-size:12px;font-weight:500}
+.oil-outlook p{margin:0;color:#898173;font-size:7px;line-height:1.65}.oil-fundamental-list{display:grid;margin-top:9px}
+.oil-fundamental-list>div{display:flex;justify-content:space-between;gap:10px;padding:6px 1px;border-bottom:1px solid #1e1c17;font-size:7px}
+.oil-fundamental-list span{color:#807969}.oil-fundamental-list b{color:#a28b56;font-weight:400;text-align:right}
+.oil-liquidity{margin-top:10px;padding:9px;border:1px solid #2b271e;background:#0b0a08}.oil-liquidity>span{font-size:6px;letter-spacing:.09em;color:#8d805c}
+.oil-liquidity>div:first-of-type{display:flex;justify-content:space-between;gap:10px;margin-top:5px}
+.oil-liquidity>div:first-of-type b{font-size:9px;color:#d1c28c;font-weight:500}.oil-liquidity>div:first-of-type span,.oil-liquidity>small{font-size:7px;color:#867e6d}
+.oil-advisory{display:grid;gap:3px;border-top:1px solid #252117;margin-top:8px;padding-top:7px}
+.oil-advisory b{font-size:8px;color:#d3c08a;font-weight:500}.oil-advisory small{color:#7e7666;font-size:6px}
+.oil-evidence{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;margin-top:9px;padding:11px 13px;border-left:2px solid #a88d43;background:#0b0a07}
+.oil-evidence span{font-size:7px;letter-spacing:.1em;color:#d4af37}.oil-evidence p{margin:5px 0 0;color:#b4ad9d;font-size:8px;line-height:1.7}
+.oil-evidence small{max-width:190px;color:#716b5e;font-size:6px;text-align:right}.oil-provenance{margin:8px 0 0;padding:0 3px}
+.oil-provenance>p{margin:4px 0;color:#70695c;font-size:6px;line-height:1.6}.oil-error,.oil-empty{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 11px;margin-bottom:9px;border:1px solid #54451f;background:#100e08;color:#c6b47a;font-size:8px}
+.oil-relationship-table{min-width:900px}.oil-relationship-table th small{display:block;margin-top:3px;color:#6f6859;font-size:6px;font-weight:400}.oil-divergence-details{display:grid;gap:6px;margin-top:10px}
+.oil-divergence-details>span,.oil-section-label{color:#a18c56;font-size:6px;letter-spacing:.1em}.oil-divergence-details details{border:1px solid #27231a;background:#0b0a08;padding:7px 8px}
+.oil-divergence-details summary{cursor:pointer;color:#b7ad97;font-size:7px;line-height:1.6}.oil-diagnostic-facts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:#27231a;margin-top:8px}
+.oil-diagnostic-facts .oil-fact{padding:6px}.oil-divergence-details details>p{color:#817968;font-size:7px;line-height:1.6;margin:7px 0 0}
+.oil-instrument-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}.oil-instrument-toolbar label{font-size:6px;letter-spacing:.1em;color:#8f856d}
+.oil-instrument-toolbar select{min-width:130px;background:#0b0a08;color:#d4cdbd;border:1px solid #3a321f;padding:6px 8px;font-size:8px}
+.oil-instrument-coverage{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#27231a;border:1px solid #27231a;margin-bottom:9px}
+.oil-instrument-coverage>div{display:grid;gap:4px;padding:8px;background:#0b0a08}.oil-instrument-coverage span,.oil-events>div:first-child span{font-size:6px;letter-spacing:.09em;color:#8d805c}
+.oil-instrument-coverage b{font-size:7px;font-weight:400;line-height:1.7;color:#aca38f;overflow-wrap:anywhere}
+.oil-selected-name{display:flex;align-items:baseline;gap:10px;margin:7px 0}.oil-selected-name strong{font-size:12px;color:#d4af37;font-weight:500}.oil-selected-name span{font-size:7px;color:#817967}
+.oil-momentum-summary{margin-top:9px}.oil-momentum-summary>span{display:block;margin:0 0 6px;color:#8f8055;font-size:6px;letter-spacing:.08em}
+.oil-instrument-unknown{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;padding:8px;border:1px dashed #302b20;color:#908671;font-size:7px}
+.oil-regime-summary{margin-top:10px;padding-top:9px;border-top:1px solid #29251b}.oil-regime-pairs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:#27231a;border:1px solid #27231a;margin-top:7px}
+.oil-regime-detail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}.oil-regime-detail>div{min-width:0;padding:7px;border:1px solid #252117;background:#0b0a08}
+.oil-regime-detail>div>b{font-size:6px;letter-spacing:.08em;color:#a18c56}.oil-regime-detail ul,.oil-events ul{margin:5px 0 0;padding-left:14px;color:#8b8372;font-size:7px;line-height:1.6}
+.oil-regime-detail li,.oil-events li{overflow-wrap:anywhere}.oil-regime-detail li b{color:#c5bca9;font-weight:400}
+.oil-events{margin-top:9px;padding:8px;border:1px solid #29251b;background:#0b0a08}.oil-events>div:first-child{display:flex;justify-content:space-between;gap:12px}
+.oil-events>div:first-child b{font-size:7px;color:#b3a16a;font-weight:400}.oil-events p,.oil-events small{color:#7e7667;font-size:7px;line-height:1.6;margin:5px 0}
+.oil-event-details{margin-top:7px;border-top:1px solid #252117;padding-top:7px}.oil-event-details summary{cursor:pointer;color:#b5a26a;font-size:7px}
+.oil-event-details>p{color:#716b5e;font-size:6px}.oil-event-table{border-collapse:collapse;min-width:900px;width:100%;font-size:7px}
+.oil-event-table th{position:sticky;top:0;background:#100f0c;color:#928a78;font-weight:500;text-align:left;white-space:nowrap}
+.oil-event-table td,.oil-event-table th{padding:6px 7px;border-bottom:1px solid #242117;vertical-align:top}.oil-event-table td{color:#c1b9a7}
+.oil-ai-explainer{margin-top:9px;padding:11px 13px;border:1px solid #342d1b;background:#0b0a07}.oil-ai-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.oil-ai-heading>div{display:grid;gap:4px}.oil-ai-heading span,.oil-ai-result>span{font-size:6px;color:#d4af37;letter-spacing:.1em}
+.oil-ai-heading strong{font-size:9px;font-weight:500;color:#ded6c4}.oil-ai-heading small{font-size:7px;color:#797263}
+.oil-ai-heading button,.oil-ai-error button{border:1px solid #54451f;background:#100e08;color:#d4af37;padding:7px 10px;font-size:7px;cursor:pointer;white-space:nowrap}
+.oil-ai-heading button:disabled,.oil-ai-error button:disabled{opacity:.55;cursor:wait}.oil-ai-result{margin-top:9px;padding:9px;border-left:2px solid #a88d43;background:#0a0907}
+.oil-ai-result p{white-space:pre-wrap;margin:5px 0 0;color:#bdb5a5;font-size:8px;line-height:1.75}.oil-ai-error{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;color:#d18d83;font-size:7px}
+.oil-events-foot{margin:5px 0;color:#716b5e;font-size:6px}
+.oil-alert-center{margin:0 0 10px;padding:10px 12px;border:1px solid #3a321f;background:#0a0907}
+.oil-alert-title-row{display:flex;align-items:center;justify-content:space-between;gap:14px}.oil-alert-title-row>div{display:grid;gap:3px}
+.oil-alert-title-row>div>span{font-size:6px;letter-spacing:.11em;color:#d4af37}.oil-alert-title-row h3{margin:0;color:#ddd5c4;font-size:10px;font-weight:500}
+.oil-alert-title-row small,.oil-alert-limits{color:#7b7465;font-size:6px}.oil-alert-toggle{display:flex;align-items:center;gap:6px;color:#b8af9d;font-size:7px;white-space:nowrap}
+.oil-alert-toggle input{accent-color:#d4af37}.oil-alert-limits{margin:7px 0}
+.oil-alert-thresholds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.oil-alert-thresholds label{display:grid;gap:4px;color:#8b836f;font-size:6px;letter-spacing:.03em}
+.oil-alert-thresholds input{width:100%;min-width:0;border:1px solid #302a1e;background:#080807;color:#d8d0be;padding:5px 7px;font:8px 'IBM Plex Mono',ui-monospace,monospace}
+.oil-alert-thresholds small{color:#6e6759;font-size:6px}.oil-alert-list{display:grid;gap:6px;margin-top:8px}
+.oil-alert-item{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:8px 9px;border-left:2px solid #a88d43;background:#100e08}
+.oil-alert-item>div{display:grid;gap:3px;min-width:0}.oil-alert-item>div>span{color:#d4af37;font-size:7px;letter-spacing:.06em}
+.oil-alert-item strong{color:#d0c8b7;font-size:8px;font-weight:500}.oil-alert-item small{color:#948a75;font-size:7px}
+.oil-alert-item .oil-meta{margin-top:3px}.oil-alert-item .oil-alert-id{color:#625d52;font-size:6px}
+.oil-alert-item button{flex-shrink:0;border:1px solid #40371f;background:#0a0907;color:#a99c7b;padding:5px 8px;font-size:7px;cursor:pointer}
+.oil-alert-none{margin-top:7px;padding:7px 8px;border:1px dashed #29251b;color:#777163;font-size:7px}
+.oil-api-fundamentals{margin-top:11px;padding-top:9px;border-top:1px solid #282319}.oil-confirmation-label{margin-top:10px}
+.oil-confirmation{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#27231a;border:1px solid #27231a;margin-top:7px}
+.oil-confirmation .oil-fact{overflow-wrap:anywhere}
+.oil-empty{align-items:flex-start;flex-direction:column}.oil-empty strong{font-weight:500}.oil-empty span{color:#817967}
+.oil-loading{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;min-height:95px;padding:10px 0}
+.oil-loading div{height:74px;border:1px solid #252117;background:#0b0a08}.oil-loading span{grid-column:1/-1;color:#817967;font-size:7px}
+.oil-acceleration-state{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 12px;margin:8px 0;padding:7px 9px;border:1px solid #2d281a;background:#0b0a08}
+.oil-acceleration-state>span,.oil-cad-relationships>span,.oil-research-existing>span,.oil-cad-context>span{font-size:6px;letter-spacing:.1em;color:#a18c56}
+.oil-acceleration-state>b{font-size:8px;font-weight:500;color:#d4af37}.oil-acceleration-state small{color:#817967;font-size:7px}
+.oil-momentum-legend{display:flex;align-items:center;flex-wrap:wrap;gap:6px 13px;margin:0 0 3px;color:#9b9381;font-size:7px}
+.oil-momentum-legend span{display:flex;align-items:center;gap:5px}.oil-momentum-legend i{display:inline-block;width:11px;height:2px;background:#d4af37}
+.oil-momentum-legend i.tightening{background:#70b99e}.oil-momentum-legend i.loosening{background:#cf7569}
+.oil-momentum-legend i.uncertain{background:#d4af37}.oil-momentum-legend i.balance{background:#c98564}
+.oil-momentum-legend i.supply{background:#d4af37}.oil-momentum-legend i.demand{background:#65c8ae}
+.oil-momentum-chart-wrap{margin-top:8px}.oil-momentum-chart{height:184px}
+.oil-momentum-chart-note{margin:4px 0 0;color:#777163;font-size:6px;line-height:1.65}
+.oil-momentum-unavailable{display:grid;gap:4px;min-height:80px;align-content:center;padding:10px;border:1px dashed #302b20;background:#0a0907}
+.oil-momentum-unavailable>span{font-size:8px;color:#d4af37}.oil-momentum-unavailable small{font-size:7px;color:#817967}
+.oil-chart-tooltip{min-width:150px;padding:7px 8px;border:1px solid #40371f;background:#0b0a08;color:#e7e2d5;font-size:8px}
+.oil-chart-tooltip>strong{display:block;margin-bottom:4px;color:#d4af37;font-weight:500}
+.oil-chart-tooltip>div{display:flex;justify-content:space-between;gap:12px;padding:2px 0}.oil-chart-tooltip b{font-weight:400}
+.oil-research-details{display:grid;gap:8px;margin-top:10px;padding:10px;border:1px solid #39301d;background:#0b0a08}
+.oil-research-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.oil-research-heading>div{display:grid;gap:3px}.oil-research-heading>div>span{font-size:6px;letter-spacing:.1em;color:#a18c56}
+.oil-research-heading>div>strong{color:#d7cfbd;font-size:10px;font-weight:500}
+.oil-research-heading>b{color:#d4af37;font-size:7px;font-weight:500;border:1px solid #514325;padding:5px 7px}
+.oil-research-callout{display:grid;gap:3px;padding:8px 9px;border-left:2px solid #d4af37;background:#100e08}
+.oil-research-callout strong{color:#e0c96f;font-size:8px;font-weight:500}
+.oil-research-callout span{color:#898173;font-size:7px;line-height:1.6}
+.oil-research-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:#27231a;border:1px solid #27231a}
+.oil-research-metrics>div{display:grid;align-content:start;gap:4px;min-width:0;padding:7px;background:#0b0a08}
+.oil-research-metrics span{font-size:6px;color:#777061;letter-spacing:.06em;text-transform:uppercase}
+.oil-research-metrics b{font-size:8px;font-weight:500;color:#d4cdbd;overflow-wrap:anywhere}
+.oil-research-liquidity,.oil-cad-context{padding:8px;border:1px solid #29251b;background:#090908}
+.oil-research-liquidity>span{font-size:6px;letter-spacing:.09em;color:#a18c56}
+.oil-research-liquidity>div{display:flex;justify-content:space-between;gap:10px;margin-top:4px}
+.oil-research-liquidity>div b{color:#d1c28c;font-size:8px;font-weight:500}.oil-research-liquidity>div span,.oil-research-liquidity p,.oil-research-liquidity small{color:#867e6d;font-size:7px}
+.oil-research-liquidity p{margin:4px 0}.oil-research-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.oil-research-list{min-width:0;padding:7px;border:1px solid #252117;background:#0b0a08}
+.oil-research-list h4{margin:0 0 4px;color:#a18c56;font-size:7px;font-weight:500}
+.oil-research-list p,.oil-research-list small{margin:3px 0;color:#817967;font-size:7px;line-height:1.6}
+.oil-research-list ul{margin:3px 0 0;padding-left:14px;color:#a9a08e;font-size:7px;line-height:1.6}
+.oil-research-table{border-collapse:collapse;width:100%;min-width:620px;font-size:7px}
+.oil-research-table caption{text-align:left;padding:4px 0 6px;color:#817967;font-size:6px}
+.oil-research-table th{background:#100f0c;color:#928a78;text-align:left;font-weight:500}
+.oil-research-table td,.oil-research-table th{padding:6px 7px;border-bottom:1px solid #242117;vertical-align:top}
+.oil-research-table td{color:#c1b9a7;overflow-wrap:anywhere}.oil-research-table tbody th{color:#cfc8b8}
+.oil-research-blockers{border-color:#40371f}.oil-research-existing{display:grid;gap:5px;padding:7px 8px;border:1px solid #29251b}
+.oil-research-existing>div{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.oil-research-existing>div>b{color:#d1c28c;font-size:8px;font-weight:500}
+.oil-research-existing small{color:#817967;font-size:7px}
+.oil-research-events{display:grid;gap:4px}.oil-research-events>p{margin:0}
+.oil-research-events .oil-table-scroll{max-width:100%}
+.oil-cad-context{display:grid;gap:7px}.oil-cad-context .oil-research-list{margin:0}
+.oil-cad-context pre{max-height:180px;overflow:auto;margin:4px 0;color:#b4ad9d;font:7px/1.6 'IBM Plex Mono',ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.oil-cad-relationships{display:grid;gap:5px;margin-top:8px;padding:8px;border:1px solid #29251b;background:#090908}
+.oil-unsupported-note{margin:0 0 8px;padding:7px 8px;border-left:2px solid #d4af37;background:#100e08;color:#c2b58d;font-size:7px;line-height:1.6}
+@media(max-width:760px){.oil-panel-grid{grid-template-columns:1fr}.oil-overview,.oil-inventory,.oil-chart-panel,.oil-crossasset,.oil-instrument-panel{grid-column:auto}.oil-heading{align-items:flex-start;flex-direction:column}.oil-heading-actions{width:100%;justify-content:space-between}.oil-ticker-list{grid-template-columns:repeat(2,minmax(0,1fr))}.oil-fact-row{grid-template-columns:repeat(2,minmax(0,1fr))}.oil-evidence{align-items:flex-start;flex-direction:column}.oil-evidence small{text-align:left;max-width:none}.oil-regime-pairs{grid-template-columns:repeat(2,minmax(0,1fr))}.oil-diagnostic-facts{grid-template-columns:repeat(3,minmax(0,1fr))}.oil-regime-detail{grid-template-columns:1fr}.oil-confirmation{grid-template-columns:1fr}.oil-alert-thresholds{grid-template-columns:1fr}.oil-research-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.oil-research-grid{grid-template-columns:1fr}.oil-research-existing>div{align-items:flex-start;flex-direction:column;gap:3px}}
+@media(max-width:480px){.oil-panel{padding:11px 9px}.oil-inventory-top{flex-direction:column}.oil-period{width:100%;justify-content:space-between}.oil-period button{flex:1}.oil-status-banner{align-items:flex-start;flex-direction:column}.oil-status-banner span{text-align:left}.oil-meta{gap:5px 9px}.oil-chart{height:155px}.oil-instrument-coverage{grid-template-columns:1fr}.oil-diagnostic-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.oil-ai-heading{align-items:flex-start;flex-direction:column}.oil-instrument-toolbar{align-items:flex-start;flex-direction:column}.oil-instrument-toolbar select{width:100%}.oil-alert-title-row{align-items:flex-start;flex-direction:column}.oil-alert-item{flex-direction:column}.oil-alert-item button{align-self:flex-end}.oil-research-heading{align-items:flex-start;flex-direction:column}.oil-research-liquidity>div{align-items:flex-start;flex-direction:column;gap:2px}.oil-momentum-legend{gap:5px 9px}}
+@media(prefers-reduced-motion:reduce){.oil-intel *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+.oil-eia-primary-banner{padding:9px 10px;border:1px solid #3a321f;background:#0c0b08}
+.oil-eia-primary-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.oil-eia-primary-heading span{font-size:7px;letter-spacing:.1em;color:#d4af37}
+.oil-eia-primary-heading b{font-size:7px;font-weight:500}.oil-eia-primary-heading b.available{color:#8fc0a9}.oil-eia-primary-heading b.unavailable{color:#b79b62}
+.oil-eia-primary-banner p{margin:6px 0 0;color:#b8af9d;font-size:7px;line-height:1.6}
+.oil-eia-caveat{display:block;margin-top:4px;color:#b79b62;font-size:7px}
+.oil-eia-source-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:7px;border:1px solid #27231a;background:#27231a}
+.oil-eia-source-grid>div{display:grid;align-content:start;gap:4px;min-width:0;padding:7px;background:#0b0a08}
+.oil-eia-source-grid span{color:#777061;font-size:6px;letter-spacing:.07em;text-transform:uppercase}
+.oil-eia-source-grid b{color:#cfc8b8;font-size:7px;font-weight:400;overflow-wrap:anywhere}
+.oil-eia-source-grid a,.oil-source-link{color:#d4af37;font-size:7px;text-decoration:underline;text-underline-offset:2px}
+.oil-bloomberg-details{margin-top:8px;border-top:1px solid #29251b;padding-top:7px}
+.oil-bloomberg-details summary{cursor:pointer;color:#777163;font-size:7px}
+.oil-bloomberg-details[open]{display:grid;gap:7px}
+.oil-bloomberg-details .oil-ticker-list{margin-top:0}
+.oil-opec-caveat{margin:0 0 8px;padding:7px 8px;border-left:2px solid #a18c56;background:#0b0a08;color:#8f8777;font-size:7px;line-height:1.6}
+.oil-opec-status{margin:0 0 7px;font-size:7px;letter-spacing:.08em}
+.oil-opec-status.available{color:#8fc0a9}.oil-opec-status.unavailable{color:#b79b62}
+.oil-source-link{display:inline-block;margin-top:6px}
+.oil-publication-meta{margin-top:4px;color:#716b5e;font-size:6px}
+@media(max-width:760px){.oil-eia-source-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.oil-eia-primary-heading{align-items:flex-start;flex-direction:column}.oil-eia-source-grid{grid-template-columns:1fr}}

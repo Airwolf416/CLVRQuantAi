@@ -3,6 +3,7 @@ import { getYahooCandles, yahooQuoteBatch, canonicalDxyQuote, type YfCandle } fr
 import { rGet, rSet } from "../services/redis";
 import { calculateAlphaAsset, type DailyBar } from "./calculations";
 import { livePrices, liveSignals, priceHistory } from "../state";
+import { observedRegime, priceMomentum, relationshipDiagnostics, volatilityContext } from "./crossAssetIntelligence";
 
 export const ALPHA_ASSETS = {
   USDCAD: "USDCAD=X", EURUSD: "EURUSD=X", BTC: "BTC-USD", WTI: "CL=F",
@@ -39,30 +40,6 @@ async function dailyBars(symbol: string): Promise<YfCandle[]> {
   return bars;
 }
 
-function dailyReturns(bars: DailyBar[]): Map<string, number> {
-  const validBars = bars.filter(bar => Number.isFinite(bar.c) && bar.c > 0 && Number.isFinite(bar.t)).sort((a, b) => a.t - b.t);
-  const result = new Map<string, number>();
-  for (let i = 1; i < validBars.length; i++) {
-    const previous = validBars[i - 1], current = validBars[i];
-    result.set(new Date(current.t).toISOString().slice(0, 10), current.c / previous.c - 1);
-  }
-  return result;
-}
-
-function correlation(aBars: DailyBar[], bBars: DailyBar[], days: number): number | null {
-  const aReturns = dailyReturns(aBars), bReturns = dailyReturns(bBars);
-  const dates = [...aReturns.keys()].filter(date => bReturns.has(date)).sort().slice(-days);
-  const n = dates.length;
-  if (n < 2) return null;
-  const x = dates.map(date => aReturns.get(date)!);
-  const y = dates.map(date => bReturns.get(date)!);
-  const mx = x.reduce((s, v) => s + v, 0) / n;
-  const my = y.reduce((s, v) => s + v, 0) / n;
-  const cov = x.reduce((s, v, i) => s + (v - mx) * (y[i] - my), 0);
-  const denom = Math.sqrt(x.reduce((s, v) => s + (v - mx) ** 2, 0) * y.reduce((s, v) => s + (v - my) ** 2, 0));
-  return denom > 0 ? cov / denom : null;
-}
-
 export function calculateChaikinMoneyFlow(bars: YfCandle[], days = 30, invert = false) {
   const sample = bars.slice(-days - 1);
   let positiveFlow = 0, negativeFlow = 0, volumeTotal = 0, observations = 0;
@@ -90,8 +67,52 @@ export function calculateChaikinMoneyFlow(bars: YfCandle[], days = 30, invert = 
   };
 }
 
+function researchBars(bars:DailyBar[]) {
+  const today=new Date().toISOString().slice(0,10);
+  return bars.filter(bar=>Number.isFinite(bar.t)&&new Date(bar.t).toISOString().slice(0,10)<today);
+}
+
+function dailyCloseMap(bars: DailyBar[]): Map<string, number> {
+  return new Map(
+    researchBars(bars)
+      .filter(bar => Number.isFinite(bar.c) && bar.c > 0 && Number.isFinite(bar.t))
+      .sort((a, b) => a.t - b.t)
+      .map(bar => [new Date(bar.t).toISOString().slice(0, 10), bar.c]),
+  );
+}
+
+/**
+ * Pearson correlation of returns over the same adjacent shared close dates.
+ * Using a shared date grid prevents an asset with a missing session from
+ * contributing a multi-day return against another asset's one-day return.
+ */
+export function calculateAlignedReturnCorrelation(aBars: DailyBar[], bBars: DailyBar[], days: number): number | null {
+  if (!Number.isInteger(days) || days < 2) return null;
+  const aCloses = dailyCloseMap(aBars), bCloses = dailyCloseMap(bBars);
+  const dates = [...aCloses.keys()].filter(date => bCloses.has(date)).sort().slice(-(days + 1));
+  if (dates.length < days + 1) return null;
+  const x: number[] = [], y: number[] = [];
+  for (let index = 1; index < dates.length; index++) {
+    const previous = dates[index - 1], current = dates[index];
+    const aPrev = aCloses.get(previous)!, aNow = aCloses.get(current)!;
+    const bPrev = bCloses.get(previous)!, bNow = bCloses.get(current)!;
+    if (!(aPrev > 0 && aNow > 0 && bPrev > 0 && bNow > 0)) continue;
+    x.push(aNow / aPrev - 1);
+    y.push(bNow / bPrev - 1);
+  }
+  if (x.length < 2) return null;
+  const mx = x.reduce((sum, value) => sum + value, 0) / x.length;
+  const my = y.reduce((sum, value) => sum + value, 0) / y.length;
+  const covariance = x.reduce((sum, value, index) => sum + (value - mx) * (y[index] - my), 0);
+  const denominator = Math.sqrt(
+    x.reduce((sum, value) => sum + (value - mx) ** 2, 0)
+    * y.reduce((sum, value) => sum + (value - my) ** 2, 0),
+  );
+  return denominator > 0 ? covariance / denominator : null;
+}
+
 export async function loadAlphaDeskOverview() {
-  const cached = await rGet<CachedOverview>("alpha-desk:overview:v1");
+  const cached = await rGet<CachedOverview>("alpha-desk:overview:v3");
   if (cached?.data && Date.now() - cached.fetchedAt < LIVE_TTL_MS) return cached.data;
   if (fallbackOverview && Date.now() - fallbackOverview.fetchedAt < LIVE_TTL_MS) return fallbackOverview.data;
   const bus = getDataBusStatus();
@@ -156,17 +177,18 @@ export async function loadAlphaDeskOverview() {
       moneyFlowSource: FX_FLOW_FUTURES[item.symbol]?.ticker || (item.group === "asset" ? "Yahoo OHLCV" : null),
       quoteSource,
       chartHistory: bars.slice(-90).map(bar => ({ t: bar.t, c: bar.c })),
+      priceMomentum: priceMomentum(researchBars(bars)),
       bars,
     };
   }));
   const symbols = rows.map(r => r.symbol);
-  const correlationWindows = Object.fromEntries([30, 60, 90].map(days => [
+  const correlationWindows = Object.fromEntries([20, 30, 60, 90, 120].map(days => [
     days,
     symbols.map(left => ({
       symbol: left,
       values: Object.fromEntries(rows.map(right => [
         right.symbol,
-        correlation(rows.find(r => r.symbol === left)?.bars || [], right.bars, days),
+        calculateAlignedReturnCorrelation(rows.find(r => r.symbol === left)?.bars || [], right.bars, days),
       ])),
     })),
   ]));
@@ -201,10 +223,22 @@ export async function loadAlphaDeskOverview() {
       livePricesUpdatedAt: bus.lastUpdated || null,
       macroQuotesUpdatedAt: Object.values(publicQuotes).some(quote => quote.live) ? publicQuotesFetchedAt : null,
     },
+    crossAssetIntelligence: {
+      relationships: [
+        ...["USDCAD","VIX","DXY","US10Y","SPX","GOLD","BTC","ETH"].map(symbol => ["WTI",symbol]),
+        ["BTC","SPX"],["SPX","VIX"],["DXY","GOLD"],
+      ].map(([left,right]) => relationshipDiagnostics(
+        left,right,researchBars(rows.find(row=>row.symbol===left)?.bars||[]),researchBars(rows.find(row=>row.symbol===right)?.bars||[]),
+      )),
+      volatility: volatilityContext(researchBars(rows.find(row=>row.symbol==="VIX")?.bars||[])),
+      regime: observedRegime(rows),
+      universe: symbols,
+      coverage: "Observed Alpha Desk universe only. Missing drivers and other instruments remain unavailable; no permanent asset relationships assumed.",
+    },
     disclaimer: "Levels are informational, not financial advice.",
   };
   fallbackOverview = { data, fetchedAt: Date.now() };
-  await rSet("alpha-desk:overview:v1", fallbackOverview, 60);
+  await rSet("alpha-desk:overview:v3", fallbackOverview, 60);
   return data;
 }
 
