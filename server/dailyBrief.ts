@@ -27,7 +27,8 @@ import { createBriefDeliveryLedger, deliverBriefOnce } from "./lib/briefDelivery
 import { createBriefGroupLedger, isTerminalBriefAttempt } from "./lib/briefGroupLedger";
 import { filterBriefTrades, parseBriefPrice } from "./lib/briefTradeNumbers";
 import { getOrCreateBriefMarketSnapshot, type BriefMarketData } from "./lib/briefMarketSnapshot";
-import { anchorBriefTradesToSnapshot, briefEntryMode, guardBriefCommentary, removeBriefSignalConflicts } from "./lib/briefSnapshotGuards";
+import { anchorBriefTradesToSnapshot, briefEntryMode, findBriefSnapshotQuote, guardBriefCommentary, removeBriefSignalConflicts } from "./lib/briefSnapshotGuards";
+import { checkRenderedBriefForLeakedInstructions, hasSubstantiveCommentaryText, isMissingPrice } from "./lib/briefPreSendGuards";
 import { liveSignals } from "./state";
 import { upcomingBriefEvents, macroEventTime } from "./lib/macroEventTime";
 import { readMacroCalendar } from "./services/macroCalendarReader";
@@ -818,13 +819,89 @@ async function sendDailyBriefBody(
     isWeekend: session.isLocalWeekend,
     usHoliday: session.usHoliday,
     usEquitiesOpen: session.usEquitiesOpen,
-    note: session.text,
   };
   if (session.isLocalWeekend) {
     briefJson.headline = `Weekend Market Brief — ${String(briefJson.headline || "Weekly market outlook").replace(/^Weekend Market Brief\s*[—:]\s*/i, "")}`;
   }
 
   guardBriefCommentary(briefJson, marketData, timeZone);
+
+  // Empty-section check: if any instrument with a valid snapshot price ended up
+  // with no substantive commentary beyond a bias/snapshot line, regenerate those
+  // sections ONCE; if still empty after re-guarding, omit them completely.
+  try {
+    const richSectionDefs: Array<{ key: string; codes: string[]; label: string }> = [
+      { key: "btc",      codes: ["BTC"],                    label: "Bitcoin (BTC/USD)" },
+      { key: "eth",      codes: ["ETH"],                    label: "Ethereum (ETH/USD)" },
+      { key: "sol",      codes: ["SOL"],                    label: "Solana (SOL/USD)" },
+      { key: "equities", codes: ["SPX", "NDX"],             label: "US Equities (SPX · NDX)" },
+      { key: "xau",      codes: ["XAU"],                    label: "Gold (XAU/USD)" },
+      { key: "xag",      codes: ["XAG"],                    label: "Silver (XAG/USD)" },
+      { key: "oil",      codes: ["WTI", "BRENT", "NATGAS"], label: "Oil & Energy (WTI · Brent · NatGas)" },
+      { key: "eurusd",   codes: ["EURUSD"],                 label: "EUR/USD" },
+      { key: "usdjpy",   codes: ["USDJPY"],                 label: "USD/JPY" },
+      { key: "usdcad",   codes: ["USDCAD"],                 label: "USD/CAD" },
+    ];
+    const missingSections = richSectionDefs.filter((sec) => {
+      const hasQuotes = sec.codes.every((code) => {
+        const q = findBriefSnapshotQuote(marketData, code);
+        return Boolean(q && !isMissingPrice(q.price, q.priceValue));
+      });
+      return hasQuotes && !hasSubstantiveCommentaryText(briefJson[sec.key]);
+    });
+    if (missingSections.length > 0 && process.env.ANTHROPIC_API_KEY) {
+      const quoteLines = missingSections.map((sec) => {
+        const quotes = sec.codes
+          .map((code) => {
+            const q = findBriefSnapshotQuote(marketData, code);
+            return q ? `${q.pair || q.symbol}: ${q.price}` : null;
+          })
+          .filter(Boolean)
+          .join(", ");
+        return `- "${sec.key}" (${sec.label}): ${quotes}`;
+      }).join("\n");
+      const regenPrompt = `Write concise 2-sentence market commentary for ONLY these JSON keys:\n${quoteLines}\n\nSTRICT RULES:\n- Do NOT include any percentage numbers or "%" symbols (the snapshot line adds the verified percentage automatically).\n- Do NOT cite any price other than the exact snapshot price listed above (or omit prices and describe trend structure, drivers, and positioning qualitatively).\n- End each section with "🟢 Bullish bias.", "🟡 Neutral bias.", or "🔴 Bearish bias.".\n- Return STRICT JSON containing ONLY those keys. No markdown, no backticks.`;
+      const regenRes = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "anthropic-version": "2023-06-01",
+          "x-api-key": process.env.ANTHROPIC_API_KEY,
+        },
+        body: JSON.stringify({
+          model: CLAUDE_MODEL,
+          max_tokens: 1200,
+          system: "You are CLVR AI. Return valid JSON only with concise, factual market commentary.",
+          messages: [{ role: "user", content: regenPrompt }],
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (regenRes.ok) {
+        const regenData: any = await regenRes.json();
+        const regenText = regenData?.content?.[0]?.text || "";
+        const match = regenText.match(/\{[\s\S]*\}/);
+        if (match) {
+          const regenJson = JSON.parse(match[0]);
+          for (const sec of missingSections) {
+            if (typeof regenJson[sec.key] === "string" && regenJson[sec.key].trim()) {
+              briefJson[sec.key] = regenJson[sec.key].trim();
+            }
+          }
+          guardBriefCommentary(briefJson, marketData, timeZone);
+          console.log(`[daily-brief] Regenerated ${missingSections.length} empty commentary section(s): ${missingSections.map(s => s.key).join(", ")}`);
+        }
+      }
+    }
+    // Final guarantee: any section still without substantive prose is omitted.
+    for (const sec of richSectionDefs) {
+      if (typeof briefJson[sec.key] === "string" && !hasSubstantiveCommentaryText(briefJson[sec.key])) {
+        briefJson[sec.key] = "";
+      }
+    }
+  } catch (e: any) {
+    console.warn(`[daily-brief] Empty-section regeneration skipped (sections omitted if empty): ${e?.message || e}`);
+  }
+
   guardBriefPublicationFacts(briefJson, await readMacroCalendar().catch(()=>[]));
   // Reject malformed trades before the policy adapter can repair them.
   // Preserve full precision; formatting belongs only at the display boundary.
@@ -1188,8 +1265,76 @@ async function sendDailyBriefBody(
     console.warn(`[daily-brief] Telegram morning idea pipeline threw (non-fatal): ${(e as Error)?.message || e}`);
   }
 
+  // ── Elite 3-idea cross-asset selection + pre-send self-check ──────────────
+  // Always builds exactly 3 diverse trade ideas for Elite using real platform
+  // signal scores across crypto, equities, FX, and commodities, plus Chart AI
+  // conflict disclosure from recent chartai_plans.
+  let eliteCrossAssetIdeas: TieredTradeIdea[] = [];
+  try {
+    const {
+      buildLiveCrossAssetBriefCandidates,
+      selectEliteThreeTradeIdeas,
+    } = await import("./lib/eliteBriefSelection");
+    const chartAiDirections: Record<string, "LONG" | "SHORT"> = {};
+    try {
+      const recentChartAi = await pool.query(
+        `SELECT DISTINCT ON (UPPER(ticker)) UPPER(ticker) AS ticker, UPPER(direction) AS direction
+         FROM chartai_plans
+         WHERE created_at >= NOW() - INTERVAL '48 hours'
+           AND LOWER(direction) IN ('long', 'short')
+         ORDER BY UPPER(ticker), created_at DESC`,
+      );
+      for (const row of recentChartAi.rows || []) {
+        if (row.ticker && (row.direction === "LONG" || row.direction === "SHORT")) {
+          chartAiDirections[String(row.ticker).toUpperCase()] = row.direction;
+        }
+      }
+    } catch { /* chartai_plans lookup optional */ }
+
+    const liveCandidates = await buildLiveCrossAssetBriefCandidates({ chartAiDirections });
+    const elitePick = selectEliteThreeTradeIdeas(liveCandidates);
+    eliteCrossAssetIdeas = elitePick.ideas.map((idea) => ({
+      instrument: idea.instrument,
+      direction: idea.direction,
+      entry: idea.entry,
+      stop: idea.stop,
+      tp1: idea.tp1,
+      tp2: idea.tp2,
+      thesis: idea.reasoning,
+      sessionFlag: idea.sessionFlag,
+      entryMode: briefEntryMode(idea.instrument, idea.entryNum, marketData),
+      assetClass: idea.assetClass,
+      convictionLabel: idea.convictionLabel,
+      weakerConviction: idea.weakerConviction,
+      conflictLine: idea.conflictLine,
+      conflictExplanation: idea.conflictExplanation,
+    }));
+    console.log(
+      `[daily-brief] Elite cross-asset selection: ${eliteCrossAssetIdeas.length} ideas (${elitePick.strongCount} strong, ${elitePick.weakerCount} weaker) across [${elitePick.assetClassesUsed.join(", ")}]`,
+    );
+  } catch (e: any) {
+    console.error(`[daily-brief] Elite cross-asset selection error:`, e?.message || e);
+  }
+
   // Helper: build the per-tier TieredTradeIdea[] from the Elite list
   const buildTierTrades = (tier: string): TieredTradeIdea[] | undefined => {
+    const norm = (tier || "free").toLowerCase();
+    if (norm === "elite") {
+      if (eliteCrossAssetIdeas.length === 3) return eliteCrossAssetIdeas;
+      if (tieredMode !== "on") return undefined;
+      return sliceForTier(eliteTrades, tier).map(t => ({
+        instrument:     t.instrument,
+        direction:      t.direction,
+        entry:          t.entry.toString(),
+        stop:           t.stop.toString(),
+        tp1:            t.tp1.toString(),
+        tp2:            t.tp2.toString(),
+        thesis:         t.thesis,
+        sessionFlag:    t.sessionFlag,
+        entryMode:      briefEntryMode(t.instrument, t.entry, marketData),
+        assetClass:     t.assetClass,
+      }));
+    }
     if (tieredMode !== "on") return undefined;
     const slice = sliceForTier(eliteTrades, tier);
     return slice.map(t => ({
@@ -1202,6 +1347,7 @@ async function sendDailyBriefBody(
       thesis:         t.thesis,
       sessionFlag:    t.sessionFlag,
       entryMode:      briefEntryMode(t.instrument, t.entry, marketData),
+      assetClass:     t.assetClass,
     }));
   };
 
@@ -1256,19 +1402,33 @@ async function sendDailyBriefBody(
         try {
           const subTierForRender = (sub.tier || "free").toLowerCase();
           const tieredTrades = buildTierTrades(subTierForRender);
+          // Mandatory pre-send self-check for Elite summaries: block and log if
+          // trade idea count !== 3 or any idea is missing entry/stop/TP/R:R.
+          if (subTierForRender === "elite") {
+            const { verifyEliteBriefBeforeSend } = await import("./lib/eliteBriefSelection");
+            const { presentBriefTrade } = await import("./lib/briefTradeNumbers");
+            const eliteCheckSource = (tieredTrades ?? [briefJson.topTrade, ...(briefJson.additionalTrades || [])].filter(Boolean))
+              .map((t: any) => {
+                const p = presentBriefTrade(t);
+                return p.ok ? { ...t, entryNum: p.trade.entry, stopNum: p.trade.stop, tp1Num: p.trade.tp1, rrTp1: p.trade.rrTp1 } : t;
+              });
+            const preSendCheck = verifyEliteBriefBeforeSend(eliteCheckSource);
+            if (preSendCheck.blocked) {
+              throw new Error(`ELITE_SEND_BLOCKED: ${preSendCheck.reasons.join("; ")}`);
+            }
+          }
           const sentAt = new Date().toISOString();
           const html = renderDailyBriefEmail(
             briefJson, today, marketData, subTierForRender, sub.email,
             tieredTrades,
             tieredTrades && tieredTrades.length < (subTierForRender === "elite" ? 3 : 2) ? heldSlotNote : "",
-            `${session.isLocalWeekend ? "WEEKEND MARKET BRIEF" : "6:00 AM LOCAL MARKET BRIEF"} · ${timeZone}\n${session.text}`,
+            "",
             { timeZone: sub.time_zone || timeZone, sentAt },
           );
           const plainText = [
             `${session.isLocalWeekend ? "CLVRQuant Weekend Market Brief" : "CLVRQuant Morning Brief"} — ${today} (${timeZone})`,
             `Shared market snapshot: ${snapshot.capturedAt} · ${snapshot.changeWindow}`,
             `Send initiated: ${sentAt}`,
-            `${session.text}`,
             ``,
             briefJson.headline || "",
             briefJson.summary || "",
@@ -1278,6 +1438,7 @@ async function sendDailyBriefBody(
             ``,
             `MARKET SNAPSHOT:`,
             ...[...marketData.crypto, ...marketData.forex, ...marketData.metals, ...marketData.equities]
+              .filter(row => !isMissingPrice(row.price, row.priceValue))
               .map(row => `  ${row.pair || row.symbol}: ${row.price} ${row.change}`),
             ``,
             `Visit https://clvrquantai.com for live data and AI analysis.`,
@@ -1285,6 +1446,21 @@ async function sendDailyBriefBody(
             `© 2026 CLVRQuant · Support@clvrquantai.com`,
             `To unsubscribe: https://clvrquantai.com/api/unsubscribe?email=${encodeURIComponent(sub.email)}`,
           ].join("\n");
+
+          // Pre-send guard: block the send and log an error if rendered HTML or
+          // plain text leaks any internal generation instructions.
+          const htmlLeakCheck = checkRenderedBriefForLeakedInstructions(html, {
+            label: `${subTierForRender}:html`,
+          });
+          if (htmlLeakCheck.blocked) {
+            throw new Error(`BRIEF_SEND_BLOCKED_INTERNAL_INSTRUCTIONS (html): ${htmlLeakCheck.matchedPhrases.join(", ")}`);
+          }
+          const textLeakCheck = checkRenderedBriefForLeakedInstructions(plainText, {
+            label: `${subTierForRender}:text`,
+          });
+          if (textLeakCheck.blocked) {
+            throw new Error(`BRIEF_SEND_BLOCKED_INTERNAL_INSTRUCTIONS (text): ${textLeakCheck.matchedPhrases.join(", ")}`);
+          }
 
           // Tier-aware subject — counts reflect the actual tier slice we ship
           const subTier = subTierForRender;

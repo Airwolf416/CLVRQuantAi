@@ -6,6 +6,12 @@ import Handlebars from "handlebars";
 import { readFileSync } from "fs";
 import { resolve } from "path";
 import { MIN_BRIEF_TP1_RR, presentBriefTrade } from "../lib/briefTradeNumbers";
+import {
+  hasSubstantiveCommentaryText,
+  isMissingPrice,
+  stripLeakedInstructionLines,
+} from "../lib/briefPreSendGuards";
+import { findBriefSnapshotQuote } from "../lib/briefSnapshotGuards";
 
 // ── Template cache: compiled once per process ──────────────────────────────────
 
@@ -42,17 +48,21 @@ interface MarketData {
 function buildPriceRows(marketData: MarketData) {
   const rows: Array<{ label: string; price: string; changeColor: string; arrow: string; changeDisplay: string }> = [];
 
-  const push = (label: string, price: string, change: string, changeNum: number | null) => {
-    const changeColor = change === "—" ? "#8a96b2" : Number(changeNum) >= 0 ? "#00c787" : "#ff4060";
-    const arrow       = change === "—" ? "" : Number(changeNum) >= 0 ? "▲ " : "▼ ";
-    const changeDisplay = change === "—" ? "—" : change.replace("+", "").replace("-", "");
+  const push = (label: string, price: string, change: string, changeNum: number | null, priceValue?: number) => {
+    // N/A check: never render an instrument row whose price is N/A or missing
+    // (especially never N/A price paired with a change %).
+    if (isMissingPrice(price, priceValue)) return;
+    const hasValidChange = change && change !== "—" && !/^n\/?a$/i.test(change.trim()) && changeNum !== null && Number.isFinite(Number(changeNum));
+    const changeColor = !hasValidChange ? "#8a96b2" : Number(changeNum) >= 0 ? "#00c787" : "#ff4060";
+    const arrow       = !hasValidChange ? "" : Number(changeNum) >= 0 ? "▲ " : "▼ ";
+    const changeDisplay = !hasValidChange ? "—" : change.replace("+", "").replace("-", "");
     rows.push({ label, price, changeColor, arrow, changeDisplay });
   };
 
-  for (const c of marketData.crypto.slice(0, 4)) push(`${c.symbol} ₿`, c.price, c.change, c.changeNum);
-  for (const f of marketData.forex.slice(0, 4))   push(f.pair || "", f.price, f.change, f.changeNum);
-  for (const m of marketData.metals)               push(m.symbol || "", m.price, m.change, m.changeNum);
-  for (const e of marketData.equities)             push(e.symbol || "", e.price, e.change, e.changeNum);
+  for (const c of (marketData.crypto || []).slice(0, 4)) push(`${c.symbol} ₿`, c.price, c.change, c.changeNum, c.priceValue);
+  for (const f of (marketData.forex || []).slice(0, 4))   push(f.pair || "", f.price, f.change, f.changeNum, f.priceValue);
+  for (const m of (marketData.metals || []))               push(m.symbol || "", m.price, m.change, m.changeNum, m.priceValue);
+  for (const e of (marketData.equities || []))             push(e.symbol || "", e.price, e.change, e.changeNum, e.priceValue);
 
   return rows;
 }
@@ -68,16 +78,21 @@ function macroRegimeColors(regime: string) {
 // ── Render daily brief email ──────────────────────────────────────────────────
 
 export interface TieredTradeIdea {
-  instrument:     string;
-  direction:      string;          // "LONG" | "SHORT"
-  entry:          string;
-  stop:           string;
-  tp1:            string;
-  tp2:            string;
-  rrDisplay?:     string;          // legacy callers ignored; ratios are recomputed
-  thesis?:        string;
-  sessionFlag?:   string;
-  entryMode?:     string;
+  instrument:          string;
+  direction:           string;          // "LONG" | "SHORT"
+  entry:               string;
+  stop:                string;
+  tp1:                 string;
+  tp2:                 string;
+  rrDisplay?:          string;          // legacy callers ignored; ratios are recomputed
+  thesis?:             string;
+  sessionFlag?:        string;
+  entryMode?:          string;
+  assetClass?:         string;
+  convictionLabel?:    string;
+  weakerConviction?:   boolean;
+  conflictLine?:       string | null;
+  conflictExplanation?: string | null;
 }
 
 export interface DailyBriefEmailMeta {
@@ -139,24 +154,40 @@ export function renderDailyBriefEmail(
   // Build commentary[] from the rich per-asset fields if present, else use the
   // legacy commentary[] verbatim. The order/labels match the on-demand brief
   // section in App.jsx so the email reads the same as the in-app experience.
-  const richAssetSpecs: Array<{ key: string; emoji: string; title: string }> = [
-    { key: "btc",      emoji: "₿",   title: "Bitcoin (BTC/USD)" },
-    { key: "eth",      emoji: "Ξ",   title: "Ethereum (ETH/USD)" },
-    { key: "sol",      emoji: "◎",   title: "Solana (SOL/USD)" },
-    { key: "equities", emoji: "📈", title: "US Equities (SPX · NDX)" },
-    { key: "xau",      emoji: "🥇", title: "Gold (XAU/USD)" },
-    { key: "xag",      emoji: "🥈", title: "Silver (XAG/USD)" },
-    { key: "oil",      emoji: "🛢️", title: "Oil & Energy (WTI · Brent · NatGas)" },
-    { key: "eurusd",   emoji: "€",   title: "EUR/USD" },
-    { key: "usdjpy",   emoji: "¥",   title: "USD/JPY" },
-    { key: "usdcad",   emoji: "$",   title: "USD/CAD" },
+  const richAssetSpecs: Array<{ key: string; emoji: string; title: string; codes: string[] }> = [
+    { key: "btc",      emoji: "₿",   title: "Bitcoin (BTC/USD)",                  codes: ["BTC"] },
+    { key: "eth",      emoji: "Ξ",   title: "Ethereum (ETH/USD)",                 codes: ["ETH"] },
+    { key: "sol",      emoji: "◎",   title: "Solana (SOL/USD)",                   codes: ["SOL"] },
+    { key: "equities", emoji: "📈", title: "US Equities (SPX · NDX)",             codes: ["SPX", "NDX"] },
+    { key: "xau",      emoji: "🥇", title: "Gold (XAU/USD)",                      codes: ["XAU"] },
+    { key: "xag",      emoji: "🥈", title: "Silver (XAG/USD)",                    codes: ["XAG"] },
+    { key: "oil",      emoji: "🛢️", title: "Oil & Energy (WTI · Brent · NatGas)", codes: ["WTI", "BRENT", "NATGAS"] },
+    { key: "eurusd",   emoji: "€",   title: "EUR/USD",                            codes: ["EURUSD"] },
+    { key: "usdjpy",   emoji: "¥",   title: "USD/JPY",                            codes: ["USDJPY"] },
+    { key: "usdcad",   emoji: "$",   title: "USD/CAD",                            codes: ["USDCAD"] },
   ];
+  const hasAnySnapshotRow =
+    (marketData.crypto?.length || 0) +
+    (marketData.forex?.length || 0) +
+    (marketData.metals?.length || 0) +
+    (marketData.equities?.length || 0) > 0;
+  const hasValidQuoteForAsset = (codes: string[]) => {
+    if (!hasAnySnapshotRow) return true;
+    return codes.some((code) => {
+      const q = findBriefSnapshotQuote(marketData, code);
+      return Boolean(q && !isMissingPrice(q.price, q.priceValue));
+    });
+  };
   const richCommentary = richAssetSpecs
-    .filter(s => typeof briefJson[s.key] === "string" && briefJson[s.key].trim().length > 0)
-    .map(s => ({ emoji: s.emoji, title: s.title, text: briefJson[s.key] }));
-  const commentary = richCommentary.length > 0
-    ? richCommentary
-    : (Array.isArray(briefJson.commentary) ? briefJson.commentary : []);
+    .map(s => ({ ...s, text: typeof briefJson[s.key] === "string" ? stripLeakedInstructionLines(briefJson[s.key]) : "" }))
+    .filter(s => hasSubstantiveCommentaryText(s.text) && hasValidQuoteForAsset(s.codes))
+    .map(s => ({ emoji: s.emoji, title: s.title, text: s.text }));
+  const legacyCommentary = Array.isArray(briefJson.commentary)
+    ? briefJson.commentary
+        .map((c: any) => ({ ...c, text: stripLeakedInstructionLines(c?.text) }))
+        .filter((c: any) => hasSubstantiveCommentaryText(c.text))
+    : [];
+  const commentary = richCommentary.length > 0 ? richCommentary : legacyCommentary;
 
   // watchToday (rich) → watchItems (template). keyRisk (rich) → riskNote.
   const watchItems = Array.isArray(briefJson.watchToday) && briefJson.watchToday.length > 0
@@ -203,7 +234,15 @@ export function renderDailyBriefEmail(
       console.warn(`[daily-brief] Excluded trade at render: R:R to TP1 ${result.trade.rrTp1.toFixed(2)}:1 below ${MIN_BRIEF_TP1_RR.toFixed(2)}:1`);
       return [];
     }
-    return [result.trade];
+    return [{
+      ...result.trade,
+      headlineRrLabel: `R:R ${result.trade.rrTp1.toFixed(2)} (to TP1)`,
+      assetClass: t?.assetClass ? String(t.assetClass).toUpperCase() : "",
+      convictionLabel: t?.convictionLabel || t?.scoreLabel || "",
+      weakerConviction: Boolean(t?.weakerConviction),
+      conflictLine: t?.conflictLine || "",
+      conflictExplanation: t?.conflictExplanation || "",
+    }];
   };
   if (tieredTrades !== undefined && !isFreeTier) {
     // An explicitly empty selection must not resurrect rejected legacy trades.
@@ -227,10 +266,11 @@ export function renderDailyBriefEmail(
     ? `Shared snapshot captured ${snapshotTime} · change ${marketData.changeWindow || "reference window unavailable"}`
     : "";
 
+  // Internal generation/session instructions must NEVER appear in subscriber output.
+  void marketSessionNote;
   const data = {
     dateStr,
-    headline:    briefJson.headline || "Markets in Motion",
-    marketSessionNote: marketSessionNote || "",
+    headline:    stripLeakedInstructionLines(briefJson.headline) || "Markets in Motion",
     snapshotMeta,
     sentTime,
     sentimentColor,
@@ -240,7 +280,7 @@ export function renderDailyBriefEmail(
     macroRegimeBorderColor,
     macroRegimeBg,
     isHighMacroRisk: briefJson.macroRisk === "HIGH",
-    macroRiskNote:   briefJson.macroRiskNote || "",
+    macroRiskNote:   stripLeakedInstructionLines(briefJson.macroRiskNote || ""),
     priceRows:       buildPriceRows(marketData),
     commentary,
     impactfulNews,
@@ -253,8 +293,8 @@ export function renderDailyBriefEmail(
     isElite,
     isFreeTier,
     tierLabel,
-    watchItems,
-    riskNote,
+    watchItems:      watchItems.map((w: any) => stripLeakedInstructionLines(w)).filter(Boolean),
+    riskNote:        stripLeakedInstructionLines(riskNote),
     riskLevelUpper: riskLevelRaw.toUpperCase(),
     subscriberEmail,
     encodedEmail:   encodeURIComponent(subscriberEmail),

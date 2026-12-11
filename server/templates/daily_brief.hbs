@@ -14,10 +14,6 @@
     <div style="font-family:monospace;font-size:11px;color:#8a96b2;margin-top:8px">{{dateStr}}</div>
   </div>
 
-  {{#if marketSessionNote}}
-  <div style="margin:12px 24px;padding:12px 14px;background:rgba(201,168,76,.06);border:1px solid rgba(201,168,76,.22);border-radius:4px;font-family:monospace;font-size:10px;color:#b8c5dd;line-height:1.7;white-space:pre-line">{{marketSessionNote}}</div>
-  {{/if}}
-
   <!-- Headline -->
   <div style="padding:24px 24px 8px">
     <div style="font-family:Georgia,serif;font-size:20px;font-weight:700;color:#e8e0d0;line-height:1.4;margin-bottom:12px;font-style:italic">"{{headline}}"</div>
@@ -125,14 +121,20 @@
     <!-- PRO + ELITE: render the trade list -->
     {{#each tradeIdeas}}
     <div style="background:rgba(20,30,53,.6);border:1px solid rgba(201,168,76,.2);border-radius:4px;padding:16px 20px;margin-bottom:12px">
-      <div style="font-family:monospace;font-size:9px;color:{{accent}};letter-spacing:0.18em;margin-bottom:12px;font-weight:700">⚡ TRADE IDEA #{{idx}} · {{../tierLabel}}</div>
-      <div style="font-size:15px;font-weight:700;color:#e8e0d0;margin-bottom:8px">{{instrument}} {{direction}}</div>
+      <div style="font-family:monospace;font-size:9px;color:{{accent}};letter-spacing:0.18em;margin-bottom:10px;font-weight:700">⚡ TRADE IDEA #{{idx}} · {{../tierLabel}}{{#if assetClass}} · {{assetClass}}{{/if}}</div>
+      <div style="font-size:15px;font-weight:700;color:#e8e0d0;margin-bottom:6px">{{instrument}} {{direction}}{{#if convictionLabel}} <span style="font-family:monospace;font-size:11px;font-weight:600;color:{{#if weakerConviction}}#e8a838{{else}}#00c787{{/if}}">· {{convictionLabel}}</span>{{/if}}</div>
+      {{#if conflictLine}}
+      <div style="margin:6px 0 10px;padding:8px 10px;background:rgba(232,168,56,.10);border-left:3px solid #e8a838;font-family:monospace;font-size:10px;color:#e8c96d;line-height:1.5">
+        <strong>DIRECTION CONFLICT:</strong> {{conflictLine}}{{#if conflictExplanation}}<br><span style="color:#c5cfe0">{{conflictExplanation}}</span>{{/if}}
+      </div>
+      {{/if}}
       <div style="font-family:monospace;font-size:11px;color:#c5cfe0;line-height:2.0">
         📍 Entry: {{entry}}<br>
         {{#if entryMode}}⚙ Execution: {{entryMode}}<br>{{/if}}
         🛑 Stop: {{stop}}<br>
         🎯 TP1: {{tp1}}<br>
         🎯 TP2: {{tp2}}<br>
+        📐 Headline {{headlineRrLabel}}<br>
         📐 R:R to TP1: {{rrTp1Display}}<br>
         📐 R:R to TP2: {{rrTp2Display}}{{#if sessionFlag}}<br>🌍 {{sessionFlag}}{{/if}}
       </div>

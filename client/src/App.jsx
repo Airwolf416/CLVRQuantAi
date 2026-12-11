@@ -162,7 +162,7 @@ const fmt=(p,sym)=>{
 const timeAgo=(ts)=>{if(!ts)return"";const s=Math.floor((Date.now()-ts)/1000);if(s<10)return"just now";if(s<60)return`${s}s ago`;const m=Math.floor(s/60);if(m<60)return`${m}m ago`;const h=Math.floor(m/60);if(h<24)return`${h}h ago`;return`${Math.floor(h/24)}d ago`;};
 
 // Symbols only. Prices must come from a successful market-data fetch, never defaults.
-const CRYPTO_SYMS="BTC ETH SOL WIF DOGE AVAX LINK ARB PEPE XRP BNB ADA DOT POL UNI AAVE NEAR SUI APT OP TIA SEI JUP ONDO RENDER INJ FET TAO PENDLE HBAR TRUMP HYPE".split(" ");
+const CRYPTO_SYMS="BTC ETH SOL WIF DOGE AVAX LINK ARB PEPE XRP BNB ADA DOT POL UNI AAVE NEAR SUI APT OP TIA SEI JUP ONDO RENDER INJ FET TAO PENDLE HBAR TRUMP HYPE LTC FARTCOIN SPX ENA ZEC ATOM PYTH STRK ALGO XLM FIL ICP KAS LDO DYDX GMX CRV SNX COMP SUSHI ZRO NOT HMSTR GOAT MOODENG POPCAT BRETT PNUT BONK SHIB FLOKI NEIRO".split(" ");
 const EQUITY_SYMS="TSLA NVDA AAPL GOOGL META MSFT AMZN MSTR AMD PLTR COIN SQ SHOP CRM NFLX DIS".split(" ");
 const METALS_SYMS="XAU XAG WTI BRENT NATGAS COPPER PLATINUM".split(" ");
 const FOREX_SYMS="EURUSD GBPUSD USDJPY USDCHF AUDUSD USDCAD NZDUSD EURGBP EURJPY GBPJPY USDMXN USDZAR USDTRY USDSGD".split(" ");
@@ -171,7 +171,7 @@ const METAL_LABELS={XAU:"Gold",XAG:"Silver",WTI:"Oil WTI",BRENT:"Oil Brent",NATG
 const FOREX_LABELS={EURUSD:"EUR/USD",GBPUSD:"GBP/USD",USDJPY:"USD/JPY",USDCHF:"USD/CHF",AUDUSD:"AUD/USD",USDCAD:"USD/CAD",NZDUSD:"NZD/USD",EURGBP:"EUR/GBP",EURJPY:"EUR/JPY",GBPJPY:"GBP/JPY",USDMXN:"USD/MXN",USDZAR:"USD/ZAR",USDTRY:"USD/TRY",USDSGD:"USD/SGD"};
 
 // ─── BINANCE WEBSOCKET SYMBOL MAP ────────────────────────
-const BINANCE_WS_MAP={BTC:"btcusdt",ETH:"ethusdt",SOL:"solusdt",WIF:"wifusdt",DOGE:"dogeusdt",AVAX:"avaxusdt",LINK:"linkusdt",ARB:"arbusdt",PEPE:"pepeusdt",XRP:"xrpusdt",BNB:"bnbusdt",ADA:"adausdt",DOT:"dotusdt",POL:"polusdt",UNI:"uniusdt",AAVE:"aaveusdt",NEAR:"nearusdt",SUI:"suiusdt",APT:"aptusdt",OP:"opusdt",TIA:"tiausdt",SEI:"seiusdt",JUP:"jupusdt",ONDO:"ondousdt",RENDER:"renderusdt",INJ:"injusdt",FET:"fetusdt",TAO:"taousdt",PENDLE:"pendleusdt",HBAR:"hbarusdt",TRUMP:"trumpusdt",HYPE:"hypeusdt"};
+const BINANCE_WS_MAP={BTC:"btcusdt",ETH:"ethusdt",SOL:"solusdt",WIF:"wifusdt",DOGE:"dogeusdt",AVAX:"avaxusdt",LINK:"linkusdt",ARB:"arbusdt",PEPE:"pepeusdt",XRP:"xrpusdt",BNB:"bnbusdt",ADA:"adausdt",DOT:"dotusdt",POL:"polusdt",UNI:"uniusdt",AAVE:"aaveusdt",NEAR:"nearusdt",SUI:"suiusdt",APT:"aptusdt",OP:"opusdt",TIA:"tiausdt",SEI:"seiusdt",JUP:"jupusdt",ONDO:"ondousdt",RENDER:"renderusdt",INJ:"injusdt",FET:"fetusdt",TAO:"taousdt",PENDLE:"pendleusdt",HBAR:"hbarusdt",TRUMP:"trumpusdt",HYPE:"hypeusdt",LTC:"ltcusdt",ENA:"enausdt",ZEC:"zecusdt",ATOM:"atomusdt",PYTH:"pythusdt",STRK:"strkusdt",ALGO:"algousdt",XLM:"xlmusdt",FIL:"filusdt",ICP:"icpusdt",LDO:"ldousdt",DYDX:"dydxusdt",GMX:"gmxusdt",CRV:"crvusdt",SNX:"snxusdt",COMP:"compusdt",SUSHI:"sushiusdt",ZRO:"zrousdt",NOT:"notusdt",HMSTR:"hmstrusdt",PNUT:"pnutusdt",BONK:"bonkusdt",SHIB:"shibusdt",FLOKI:"flokiusdt",NEIRO:"neirousdt"};
 const BINANCE_REVERSE=Object.fromEntries(Object.entries(BINANCE_WS_MAP).map(([k,v])=>[v,k]));
 
 // ─── SIGNALS (live only — no simulated data) ─────────────
@@ -4723,11 +4723,38 @@ function Dashboard({user,setUser,onShowAuth}){
     setSubLoading(false);
   };
 
+  const isValidBriefPrice=(d)=>Boolean(d && Number.isFinite(Number(d.price)) && Number(d.price)>0);
+  const stripBriefLeakedInstructions=(txt)=>{
+    const raw=String(txt??"");
+    if(!raw) return "";
+    const forbidden=["recipient local date","prioritize the americas","never invent","regional focus is based","state the quote timestamp"];
+    return raw.split(/\n+/).filter(line=>!forbidden.some(p=>line.toLowerCase().includes(p))).join("\n").trim();
+  };
+  const hasSubstantiveBriefText=(txt)=>{
+    if(typeof txt!=="string") return false;
+    let s=stripBriefLeakedInstructions(txt).replace(/Snapshot:[\s\S]*$/gi," ");
+    s=s.replace(/(?:🟢|🟡|🔴|⚪|🔵|🟠)?\s*\b(?:strongly\s+|mildly\s+|slightly\s+|cautiously\s+)?(?:bullish|bearish|neutral|mixed|cautious|constructive|defensive|range[\s-]?bound|sideways|risk[\s-]?(?:on|off))\s+bias\b\.?/gi," ");
+    s=s.replace(/[🟢🟡🔴⚪🔵🟠]/g," ").replace(/\bbias\b/gi," ").replace(/[^a-zA-Z0-9\s]/g," ").replace(/\s+/g," ").trim();
+    return s.length>=20 && s.split(" ").filter(w=>w.length>=2).length>=3;
+  };
+  const briefSectionHasLivePrice=(key)=>{
+    if(key==="btc") return isValidBriefPrice(cryptoPrices.BTC);
+    if(key==="eth") return isValidBriefPrice(cryptoPrices.ETH);
+    if(key==="sol") return isValidBriefPrice(cryptoPrices.SOL);
+    if(key==="xau") return isValidBriefPrice(metalPrices.XAU);
+    if(key==="xag") return isValidBriefPrice(metalPrices.XAG);
+    if(key==="oil") return isValidBriefPrice(metalPrices.WTI)||isValidBriefPrice(metalPrices.BRENT)||isValidBriefPrice(metalPrices.NATGAS);
+    if(key==="eurusd") return isValidBriefPrice(forexPrices.EURUSD);
+    if(key==="usdjpy") return isValidBriefPrice(forexPrices.USDJPY);
+    if(key==="usdcad") return isValidBriefPrice(forexPrices.USDCAD);
+    return true;
+  };
+
   // ── Daily Brief via backend AI ─────────────────────
   const generateBrief=async()=>{
     setBriefLoading(true);
     const todayStr=new Date().toLocaleDateString("en-US",{weekday:"long",year:"numeric",month:"long",day:"numeric"});
-    const snapBrief=(sym,p)=>{const d=p[sym];return d?`${fmt(d.price,sym)} (${pct(d.chg)})`:"n/a";};
+    const snapBrief=(sym,p)=>{const d=p[sym];if(!isValidBriefPrice(d)) return "unavailable";const c=Number.isFinite(Number(d.chg))?pct(d.chg):"—";return `${fmt(d.price,sym)} (${c})`;};
     const cryptoBrief=CRYPTO_SYMS.map(s=>{const d=cryptoPrices[s];const f=d?.funding?` F:${pct(d.funding,4)}/8h`:"";return`${s}: ${snapBrief(s,cryptoPrices)}${f}`;}).join(" | ");
     const stockBrief=EQUITY_SYMS.map(s=>`${s}: ${snapBrief(s,equityPrices)}`).join(" | ");
     const metalBrief=METALS_SYMS.map(s=>`${METAL_LABELS[s]||s}: ${snapBrief(s,metalPrices)}`).join(" | ");
@@ -6202,21 +6229,21 @@ CONFLUENCE: Score ${cScore > 0 ? "+" : ""}${cScore}/8 | Regime: ${regime} | Prob
             </div>
             <div style={panel}>
               <div style={ph}><PTitle>Live Prices</PTitle></div>
-              {[{sym:"BTC",label:"BTC/USD",prices:cryptoPrices},{sym:"ETH",label:"ETH/USD",prices:cryptoPrices},{sym:"SOL",label:"SOL/USD",prices:cryptoPrices},{sym:"EURUSD",label:"EUR/USD",prices:forexPrices},{sym:"USDJPY",label:"USD/JPY",prices:forexPrices},{sym:"USDCAD",label:"USD/CAD",prices:forexPrices},{sym:"XAU",label:"Gold XAU",prices:metalPrices},{sym:"XAG",label:"Silver XAG",prices:metalPrices},{sym:"WTI",label:"Oil WTI",prices:metalPrices},{sym:"BRENT",label:"Oil Brent",prices:metalPrices},{sym:"NATGAS",label:"Nat Gas",prices:metalPrices}].map(({sym,label,prices})=>{
-                const d=prices[sym];const chg=d?.chg||0;
+              {[{sym:"BTC",label:"BTC/USD",prices:cryptoPrices},{sym:"ETH",label:"ETH/USD",prices:cryptoPrices},{sym:"SOL",label:"SOL/USD",prices:cryptoPrices},{sym:"EURUSD",label:"EUR/USD",prices:forexPrices},{sym:"USDJPY",label:"USD/JPY",prices:forexPrices},{sym:"USDCAD",label:"USD/CAD",prices:forexPrices},{sym:"XAU",label:"Gold XAU",prices:metalPrices},{sym:"XAG",label:"Silver XAG",prices:metalPrices},{sym:"WTI",label:"Oil WTI",prices:metalPrices},{sym:"BRENT",label:"Oil Brent",prices:metalPrices},{sym:"NATGAS",label:"Nat Gas",prices:metalPrices}].filter(({sym,prices})=>isValidBriefPrice(prices[sym])).map(({sym,label,prices})=>{
+                const d=prices[sym];const hasChg=Number.isFinite(Number(d?.chg));const chg=hasChg?Number(d.chg):0;
                 return(<div key={sym} style={{display:"grid",gridTemplateColumns:"1fr auto auto",gap:10,alignItems:"center",padding:"12px 14px",borderBottom:`1px solid ${C.border}`}}>
                   <div style={{fontFamily:MONO,fontSize:12,color:C.muted2,letterSpacing:"0.06em"}}>{label}</div>
-                  <div style={{fontFamily:MONO,fontSize:13,color:C.white}}>{fmt(d?.price,sym)}</div>
-                  <div style={{fontFamily:MONO,fontSize:12,fontWeight:600,color:chg>=0?C.green:C.red}}>{chg>=0?"▲":"▼"} {Math.abs(chg).toFixed(2)}%</div>
+                  <div style={{fontFamily:MONO,fontSize:13,color:C.white}}>{fmt(d.price,sym)}</div>
+                  <div style={{fontFamily:MONO,fontSize:12,fontWeight:600,color:!hasChg?C.muted2:chg>=0?C.green:C.red}}>{!hasChg?"—":`${chg>=0?"▲":"▼"} ${Math.abs(chg).toFixed(2)}%`}</div>
                 </div>);
               })}
             </div>
             <div style={panel}>
               <div style={ph}><PTitle>Analysis & Outlook</PTitle></div>
-              {[{icon:"₿",label:"Bitcoin",key:"btc",col:C.gold},{icon:"Ξ",label:"Ethereum",key:"eth",col:C.purple},{icon:"◎",label:"Solana",key:"sol",col:C.cyan},{icon:"📈",label:"US Equities (SPX · NDX)",key:"equities",col:C.blue},{icon:"▣",label:"Gold XAU",key:"xau",col:C.gold2},{icon:"◈",label:"Silver XAG",key:"xag",col:C.muted2},{icon:"🛢️",label:"Oil & Gas (WTI · Brent · NatGas)",key:"oil",col:C.orange},{icon:"€",label:"EUR/USD",key:"eurusd",col:C.blue},{icon:"¥",label:"USD/JPY",key:"usdjpy",col:C.teal},{icon:"$",label:"USD/CAD",key:"usdcad",col:C.green}].filter(s=>briefData[s.key]).map(s=>(
+              {[{icon:"₿",label:"Bitcoin",key:"btc",col:C.gold},{icon:"Ξ",label:"Ethereum",key:"eth",col:C.purple},{icon:"◎",label:"Solana",key:"sol",col:C.cyan},{icon:"📈",label:"US Equities (SPX · NDX)",key:"equities",col:C.blue},{icon:"▣",label:"Gold XAU",key:"xau",col:C.gold2},{icon:"◈",label:"Silver XAG",key:"xag",col:C.muted2},{icon:"🛢️",label:"Oil & Gas (WTI · Brent · NatGas)",key:"oil",col:C.orange},{icon:"€",label:"EUR/USD",key:"eurusd",col:C.blue},{icon:"¥",label:"USD/JPY",key:"usdjpy",col:C.teal},{icon:"$",label:"USD/CAD",key:"usdcad",col:C.green}].filter(s=>briefSectionHasLivePrice(s.key)&&hasSubstantiveBriefText(briefData[s.key])).map(s=>(
                 <div key={s.key} style={{padding:"16px 16px",borderBottom:`1px solid ${C.border}`}}>
                   <div style={{fontFamily:SERIF,fontWeight:700,fontSize:16,color:s.col,marginBottom:8,fontStyle:"italic"}}>{s.icon} {s.label}</div>
-                  <div style={{fontSize:14,color:C.text,lineHeight:1.75,fontFamily:SERIF}}>{briefData[s.key]}</div>
+                  <div style={{fontSize:14,color:C.text,lineHeight:1.75,fontFamily:SERIF}}>{stripBriefLeakedInstructions(briefData[s.key])}</div>
                 </div>
               ))}
             </div>
@@ -6515,21 +6542,21 @@ CONFLUENCE: Score ${cScore > 0 ? "+" : ""}${cScore}/8 | Regime: ${regime} | Prob
             </div>
             <div style={panel}>
               <div style={ph}><PTitle>Live Prices</PTitle></div>
-              {[{sym:"BTC",label:"BTC/USD",prices:cryptoPrices},{sym:"ETH",label:"ETH/USD",prices:cryptoPrices},{sym:"SOL",label:"SOL/USD",prices:cryptoPrices},{sym:"EURUSD",label:"EUR/USD",prices:forexPrices},{sym:"USDJPY",label:"USD/JPY",prices:forexPrices},{sym:"USDCAD",label:"USD/CAD",prices:forexPrices},{sym:"XAU",label:"Gold XAU",prices:metalPrices},{sym:"XAG",label:"Silver XAG",prices:metalPrices},{sym:"WTI",label:"Oil WTI",prices:metalPrices},{sym:"BRENT",label:"Oil Brent",prices:metalPrices},{sym:"NATGAS",label:"Nat Gas",prices:metalPrices}].map(({sym,label,prices})=>{
-                const d=prices[sym];const chg=d?.chg||0;
+              {[{sym:"BTC",label:"BTC/USD",prices:cryptoPrices},{sym:"ETH",label:"ETH/USD",prices:cryptoPrices},{sym:"SOL",label:"SOL/USD",prices:cryptoPrices},{sym:"EURUSD",label:"EUR/USD",prices:forexPrices},{sym:"USDJPY",label:"USD/JPY",prices:forexPrices},{sym:"USDCAD",label:"USD/CAD",prices:forexPrices},{sym:"XAU",label:"Gold XAU",prices:metalPrices},{sym:"XAG",label:"Silver XAG",prices:metalPrices},{sym:"WTI",label:"Oil WTI",prices:metalPrices},{sym:"BRENT",label:"Oil Brent",prices:metalPrices},{sym:"NATGAS",label:"Nat Gas",prices:metalPrices}].filter(({sym,prices})=>isValidBriefPrice(prices[sym])).map(({sym,label,prices})=>{
+                const d=prices[sym];const hasChg=Number.isFinite(Number(d?.chg));const chg=hasChg?Number(d.chg):0;
                 return(<div key={sym} style={{display:"grid",gridTemplateColumns:"1fr auto auto",gap:10,alignItems:"center",padding:"12px 14px",borderBottom:`1px solid ${C.border}`}}>
                   <div style={{fontFamily:MONO,fontSize:12,color:C.muted2,letterSpacing:"0.06em"}}>{label}</div>
-                  <div style={{fontFamily:MONO,fontSize:13,color:C.white}}>{fmt(d?.price,sym)}</div>
-                  <div style={{fontFamily:MONO,fontSize:12,fontWeight:600,color:chg>=0?C.green:C.red}}>{chg>=0?"▲":"▼"} {Math.abs(chg).toFixed(2)}%</div>
+                  <div style={{fontFamily:MONO,fontSize:13,color:C.white}}>{fmt(d.price,sym)}</div>
+                  <div style={{fontFamily:MONO,fontSize:12,fontWeight:600,color:!hasChg?C.muted2:chg>=0?C.green:C.red}}>{!hasChg?"—":`${chg>=0?"▲":"▼"} ${Math.abs(chg).toFixed(2)}%`}</div>
                 </div>);
               })}
             </div>
             <div style={panel}>
               <div style={ph}><PTitle>Analysis & Outlook</PTitle></div>
-              {[{icon:"₿",label:"Bitcoin",key:"btc",col:C.gold},{icon:"Ξ",label:"Ethereum",key:"eth",col:C.purple},{icon:"◎",label:"Solana",key:"sol",col:C.cyan},{icon:"📈",label:"US Equities (SPX · NDX)",key:"equities",col:C.blue},{icon:"▣",label:"Gold XAU",key:"xau",col:C.gold2},{icon:"◈",label:"Silver XAG",key:"xag",col:C.muted2},{icon:"🛢️",label:"Oil & Gas (WTI · Brent · NatGas)",key:"oil",col:C.orange},{icon:"€",label:"EUR/USD",key:"eurusd",col:C.blue},{icon:"¥",label:"USD/JPY",key:"usdjpy",col:C.teal},{icon:"$",label:"USD/CAD",key:"usdcad",col:C.green}].filter(s=>briefData[s.key]).map(s=>(
+              {[{icon:"₿",label:"Bitcoin",key:"btc",col:C.gold},{icon:"Ξ",label:"Ethereum",key:"eth",col:C.purple},{icon:"◎",label:"Solana",key:"sol",col:C.cyan},{icon:"📈",label:"US Equities (SPX · NDX)",key:"equities",col:C.blue},{icon:"▣",label:"Gold XAU",key:"xau",col:C.gold2},{icon:"◈",label:"Silver XAG",key:"xag",col:C.muted2},{icon:"🛢️",label:"Oil & Gas (WTI · Brent · NatGas)",key:"oil",col:C.orange},{icon:"€",label:"EUR/USD",key:"eurusd",col:C.blue},{icon:"¥",label:"USD/JPY",key:"usdjpy",col:C.teal},{icon:"$",label:"USD/CAD",key:"usdcad",col:C.green}].filter(s=>briefSectionHasLivePrice(s.key)&&hasSubstantiveBriefText(briefData[s.key])).map(s=>(
                 <div key={s.key} style={{padding:"16px 16px",borderBottom:`1px solid ${C.border}`}}>
                   <div style={{fontFamily:SERIF,fontWeight:700,fontSize:16,color:s.col,marginBottom:8,fontStyle:"italic"}}>{s.icon} {s.label}</div>
-                  <div style={{fontSize:14,color:C.text,lineHeight:1.75,fontFamily:SERIF}}>{briefData[s.key]}</div>
+                  <div style={{fontSize:14,color:C.text,lineHeight:1.75,fontFamily:SERIF}}>{stripBriefLeakedInstructions(briefData[s.key])}</div>
                 </div>
               ))}
             </div>

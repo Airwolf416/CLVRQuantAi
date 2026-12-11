@@ -1,6 +1,7 @@
 import { parseBriefPrice } from "./briefTradeNumbers";
 import type { BriefMarketData, BriefMarketRow } from "./briefMarketSnapshot";
 import { CRYPTO_SYMS } from "../config/assets";
+import { hasSubstantiveCommentaryText, isMissingPrice } from "./briefPreSendGuards";
 
 const ASSET_FIELDS: Record<string, { codes: string[]; labels: string[] }> = {
   btc: { codes: ["BTC"], labels: ["Bitcoin (BTC/USD)"] },
@@ -31,8 +32,11 @@ const SYMBOL_MENTIONS: Array<[RegExp, string]> = [
   [/\b(?:spx|s&p\s*500|gspc)\b/i, "SPX"],
   [/\b(?:ndx|nasdaq\s*100)\b/i, "NDX"],
   [/\b(?:aapl|msft|nvda|tsla|googl|amzn|meta)\b/i, "EQUITY"],
+  // Match secondary crypto tickers case-sensitively so ordinary lowercase English
+  // words like "near" (NEAR), "link" (LINK), or "render" (RENDER) are never
+  // mistaken for unavailable crypto instruments and dropped from commentary.
   ...CRYPTO_SYMS.filter(symbol => !["BTC", "ETH", "SOL"].includes(symbol))
-    .map(symbol => [new RegExp(`\\b${symbol}(?:[/\\-]?(?:USD[TC]?))?\\b`, "i"), symbol] as [RegExp, string]),
+    .map(symbol => [new RegExp(`\\b${symbol}(?:[/\\-]?(?:USD[TC]?))?\\b`), symbol] as [RegExp, string]),
 ];
 
 function codeFor(input: unknown): string {
@@ -101,7 +105,7 @@ function numericPriceTokens(text: string, instrumentCode?: string): Array<{ raw:
 
 function spotFor(data: BriefMarketData, code: string): { row: BriefMarketRow; value: number } | null {
   const row = findBriefSnapshotQuote(data, code);
-  if (!row) return null;
+  if (!row || isMissingPrice(row.price, row.priceValue)) return null;
   const value = Number.isFinite(Number(row.priceValue)) ? Number(row.priceValue) : parseBriefPrice(row.price);
   return Number.isFinite(value) && value > 0 ? { row, value } : null;
 }
@@ -156,6 +160,9 @@ function snapshotLine(row: BriefMarketRow, data: BriefMarketData, timeZone: stri
 function sanitizeText(text: string, data: BriefMarketData, code: string, appendSnapshot: boolean, timeZone: string): string {
   const sentences = text.split(/(?<=[.!?])\s+|\n+/).map(value => value.trim()).filter(Boolean);
   const cleaned = sentences.filter(sentence => safeSentence(sentence, data, code)).join(" ").trim();
+  // Never emit a commentary section that has no substantive prose beyond a
+  // bias label and/or the appended snapshot line.
+  if (!hasSubstantiveCommentaryText(cleaned)) return "";
   if (!appendSnapshot) return cleaned;
   const quote = spotFor(data, code);
   if (!quote) return "";

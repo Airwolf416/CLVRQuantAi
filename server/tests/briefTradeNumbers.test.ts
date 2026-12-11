@@ -128,7 +128,7 @@ test("email table and commentary share a snapshot timestamp and show the actual 
     forex: [], metals: [], equities: [],
   };
   const html = renderDailyBriefEmail(
-    { btc: "Snapshot: $61,734.25 · Change +0.46%", topTrade: null, additionalTrades: [] },
+    { btc: "Bitcoin held key support through the overnight session. Snapshot: $61,734.25 · Change +0.46%", topTrade: null, additionalTrades: [] },
     "November 20, 2026", snapshot, "elite", "", [], "", "",
     { timeZone: "America/Toronto", sentAt: "2026-11-20T11:12:00.000Z" },
   );
