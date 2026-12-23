@@ -36,4 +36,8 @@ jobs:
         run: npm ci
 
       - name: Run tests
+        env:
+          # Some modules refuse to load without a database URL. No database is
+          # contacted by the tests; this placeholder points nowhere.
+          DATABASE_URL: postgres://test:test@127.0.0.1:1/test
         run: npx tsx script/test.ts
