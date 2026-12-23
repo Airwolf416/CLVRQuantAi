@@ -532,7 +532,8 @@ export default function WelcomePage({ onEnter, onBack, isDark = true, onToggleTh
   };
 
   const handleSignIn = async (isRetry = false) => {
-    if (!form.email.includes("@")) return setError("Please enter a valid email.");
+    const developmentAdmin = import.meta.env.DEV && form.email.trim().toLowerCase() === "admin";
+    if (!form.email.includes("@") && !developmentAdmin) return setError("Please enter a valid email.");
     if (!form.password) return setError("Please enter your password.");
     setLoading(true);
     setError("");
@@ -1203,8 +1204,8 @@ export default function WelcomePage({ onEnter, onBack, isDark = true, onToggleTh
 
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <div>
-              <label style={{ fontFamily: MONO, fontSize: 9, color: C.muted, marginBottom: 5, display: "block", letterSpacing: "0.12em" }}>EMAIL ADDRESS</label>
-              <input data-testid="input-signin-email" type="email" value={form.email} onChange={e => set("email", e.target.value)} placeholder="you@email.com" style={inputStyle} />
+              <label style={{ fontFamily: MONO, fontSize: 9, color: C.muted, marginBottom: 5, display: "block", letterSpacing: "0.12em" }}>{import.meta.env.DEV ? "EMAIL OR TEST USERNAME" : "EMAIL ADDRESS"}</label>
+              <input data-testid="input-signin-email" type={import.meta.env.DEV ? "text" : "email"} value={form.email} onChange={e => set("email", e.target.value)} placeholder={import.meta.env.DEV ? "Email or admin (development)" : "you@email.com"} style={inputStyle} />
             </div>
             <div>
               <label style={{ fontFamily: MONO, fontSize: 9, color: C.muted, marginBottom: 5, display: "block", letterSpacing: "0.12em" }}>PASSWORD</label>

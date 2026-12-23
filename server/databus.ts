@@ -21,7 +21,7 @@ import { rGet, rSet } from "./services/redis";
 
 export interface BusPriceEntry {
   price: number;
-  change24h: number;
+  change24h: number | null;
   high24?: number;
   low24?: number;
 }

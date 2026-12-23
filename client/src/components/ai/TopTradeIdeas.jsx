@@ -1,15 +1,22 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import TradeIdeaCard from "./TradeIdeaCard.jsx";
 import TradeIdeasThinking from "./TradeIdeasThinking.jsx";
 import MacroPreFlight from "./MacroPreFlight.jsx";
+import LivePrices from "./LivePrices.jsx";
+import LiveChart from "./LiveChart.jsx";
+import useLiveQuotes from "./useLiveQuotes.js";
+import { Conviction, ConvictionChain, WhyDetails, ideaName } from "./TradeIdeaParts.jsx";
+import IdeaChart from "./IdeaChart.jsx";
+import TapToExpand from "./TapToExpand.jsx";
+import useConciergeClearance from "./useConciergeClearance.js";
+import { symbolOf } from "./candles.js";
+import "./tradeIdeas.css";
 import { buildMarketSnapshot, buildMacroPreflightContext } from "../../utils/marketDataSnapshot.js";
 import { apiFetch } from "../../lib/apiClient";
 import { parseEvaluatedTradeIdeas } from "../../../../shared/tradeIdeasResponse.js";
 import { useNewItemMotion, useStableResponseItemIds } from "../../hooks/useNewItemMotion.js";
 
-const MONO = "'IBM Plex Mono', monospace";
-const SERIF = "'Playfair Display', Georgia, serif";
-const SANS = "'Barlow', system-ui, sans-serif";
+const DEAL_STEP_MS = 100;
 
 // Granular Today sub-timeframes — Quick / Hours / Full Day
 const TODAY_MODES = {
@@ -17,6 +24,56 @@ const TODAY_MODES = {
   hours:   { label: "📊 Hours",     subtitle: "1-4 hour holds",  atrRef: "ATR(1H)", tp1Mult: 0.5, tp2Mult: 1.0, slMult: 0.35, killClock: "4H",     maxLev: { crypto: 7,  equity: 3, commodity: 5, fx: 15 }, hold: "1-4 hours",    killHours: 4,   style: "BALANCED — standard intraday parameters" },
   fullDay: { label: "☀️ Full Day",  subtitle: "4-12 hour holds", atrRef: "ATR(4H)", tp1Mult: 0.5, tp2Mult: 1.0, slMult: 0.50, killClock: "12H",    maxLev: { crypto: 5,  equity: 2, commodity: 3, fx: 10 }, hold: "4-12 hours",   killHours: 12,  style: "PATIENT — ride the full session move" },
 };
+
+// Research only: the server sends no entry, target or stop, so none are drawn.
+function BelowGateCard({ record, index, dealDelay, expanded, onToggle, linked }) {
+  return (
+    <section
+      data-testid={`card-below-gate-${index}`}
+      data-symbol={symbolOf(record.asset)}
+      aria-label={`${record.asset || "Research"} below gate`}
+      className={`ti-card ti-idea ti-idea--below ti-deal${linked ? " ti-idea--linked" : ""}`}
+      style={{ "--ti-delay": `${dealDelay}ms` }}
+    >
+      <TapToExpand expanded={expanded} onToggle={onToggle} label={symbolOf(record.asset)}>
+        <IdeaChart asset={record.asset} expanded={expanded} />
+        <div className="ti-idea-pad">
+          <div className="ti-idea-head">
+            <div>
+              <div>
+                <span className="ti-idea-name">{ideaName(record.asset) || "Unknown asset"}</span>
+                {record.direction && <span className="ti-idea-dir">{record.direction}</span>}
+              </div>
+              <div className="ti-substatus">BELOW GATE · RESEARCH ONLY</div>
+            </div>
+            <span className="ti-pill ti-pill--below">NOT APPROVED</span>
+          </div>
+          <Conviction
+            value={record.postHaircutConvictionPct}
+            label="POST-HAIRCUT CONVICTION"
+            color="var(--ti-warn)"
+            note={`Minimum required: ${typeof record.minimumConvictionPct === "number" ? `${record.minimumConvictionPct.toFixed(1)}%` : "—"}`}
+          />
+        </div>
+      </TapToExpand>
+      <WhyDetails>
+        <ConvictionChain
+          raw={record.convictionTrace?.rawPct}
+          calibrated={record.convictionTrace?.calibratedPct}
+          postHaircut={record.postHaircutConvictionPct}
+          minimum={record.minimumConvictionPct}
+          factors={record.convictionTrace?.factors}
+        />
+        <div className="ti-caps">Veto reasons</div>
+        {Array.isArray(record.reasons) && record.reasons.length > 0 ? (
+          <ul>{record.reasons.map((reason, reasonIndex) => <li key={`${reasonIndex}-${reason}`}>{reason}</li>)}</ul>
+        ) : (
+          <div>No veto reasons supplied.</div>
+        )}
+      </WhyDetails>
+    </section>
+  );
+}
 
 export default function TopTradeIdeas({
   mode, isElite, isPro, isPreview,
@@ -39,6 +96,25 @@ export default function TopTradeIdeas({
   const [assetClass, setAssetClass] = useState("ALL");
   const [preflight, setPreflight] = useState(null);
   const [preflightLoading, setPreflightLoading] = useState(false);
+  const [chartSymbol, setChartSymbol] = useState("BTC");
+  const liveFeed = useLiveQuotes();
+  const [expandedCard, setExpandedCard] = useState(null);
+  const [linkedSymbol, setLinkedSymbol] = useState(null);
+  const root = useRef(null);
+  const linkScroll = useRef(null);
+  useConciergeClearance(root);
+  useEffect(() => () => clearTimeout(linkScroll.current), []);
+
+  const toggleCard = (id) => setExpandedCard((open) => (open === id ? null : id));
+  const selectSymbol = (symbol) => {
+    setChartSymbol(symbol);
+    setLinkedSymbol(symbol);
+    clearTimeout(linkScroll.current);
+    // Let the main chart animate first, then bring a matching idea into view.
+    linkScroll.current = setTimeout(() => {
+      root.current?.querySelector(`.ti-idea[data-symbol="${symbol}"]`)?.scrollIntoView({ block: "nearest", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }, 700);
+  };
 
   const tradeCount = isElite ? 6 : isPro ? 4 : 2;
   const maxTokens = isElite ? 6144 : 4096;
@@ -66,6 +142,7 @@ export default function TopTradeIdeas({
     setLoading(true);
     setError(null);
     setTrades(null);
+    setExpandedCard(null);
 
     try {
       const freshPreflight = await fetchPreflight();
@@ -280,268 +357,132 @@ ${snap.sections}`;
   const isNewTrade = useNewItemMotion(tradeItemIds);
 
   return (
-    <div data-testid="section-trade-ideas" style={{ marginBottom: 24 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+    <div ref={root} data-testid="section-trade-ideas" className="ti-root">
+      <div className="ti-section-head">
         <div>
-          <h3 style={{ margin: 0, fontSize: 16, fontFamily: SERIF, color: "#e0e0e0", fontWeight: 700 }}>Trade Ideas</h3>
-          <div style={{ fontSize: 8, color: "rgba(255,255,255,0.3)", fontFamily: MONO, marginTop: 2, letterSpacing: "0.08em" }}>
-            AI-GENERATED · {tradeCount} SIGNALS · {timeframe === "today" ? "INTRADAY" : timeframe === "midterm" ? "MID-TERM" : "LONG-TERM"}
+          <h3 style={{ margin: 0, fontSize: 22, fontFamily: "var(--ti-serif)", fontWeight: 700 }}>Trade Ideas</h3>
+          <div className="ti-caps" style={{ fontSize: 11, marginTop: 2 }}>
+            AI-generated · {tradeCount} signals · {timeframe === "today" ? "Intraday" : timeframe === "midterm" ? "Mid-term" : "Long-term"}
           </div>
         </div>
-        {isPro && (
-          <div style={{ display: "flex", gap: 4 }}>
-            {[{ k: "today", l: "Today" }, { k: "midterm", l: "Mid-Term" }, { k: "longterm", l: "Long-Term" }].map(t => (
-              <button className="motion-press" key={t.k} data-testid={`btn-tf-${t.k}`} onClick={() => setTimeframe(t.k)} style={{
-                padding: "5px 10px", borderRadius: 6, border: `1px solid ${timeframe === t.k ? "rgba(201,168,76,0.4)" : "rgba(255,255,255,0.08)"}`,
-                background: timeframe === t.k ? "rgba(201,168,76,0.1)" : "transparent",
-                color: timeframe === t.k ? "#e8c96d" : "rgba(255,255,255,0.4)",
-                fontFamily: MONO, fontSize: 9, cursor: "pointer", fontWeight: timeframe === t.k ? 700 : 400,
-              }}>{t.l}</button>
-            ))}
-          </div>
-        )}
       </div>
 
-      {isPro && timeframe === "today" && (
-        <div style={{ display: "flex", gap: 4, marginBottom: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <span style={{ fontSize: 8, color: "rgba(255,255,255,0.3)", fontFamily: MONO, letterSpacing: "0.1em", marginRight: 2 }}>HORIZON:</span>
-          {Object.entries(TODAY_MODES).map(([key, m]) => {
-            const sel = todayMode === key;
-            return (
-              <button className="motion-press" key={key} data-testid={`btn-todaymode-${key}`} onClick={() => setTodayMode(key)} style={{
-                padding: "5px 10px", borderRadius: 6,
-                border: `1px solid ${sel ? "rgba(201,168,76,0.4)" : "rgba(255,255,255,0.08)"}`,
-                background: sel ? "rgba(201,168,76,0.1)" : "transparent",
-                color: sel ? "#e8c96d" : "rgba(255,255,255,0.4)",
-                fontFamily: MONO, fontSize: 9, cursor: "pointer", fontWeight: sel ? 700 : 400,
-                display: "flex", flexDirection: "column", alignItems: "flex-start", lineHeight: 1.2,
-              }}>
-                <span>{m.label}</span>
-                <span style={{ fontSize: 7, opacity: 0.7, marginTop: 1 }}>{m.subtitle}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <MacroPreFlight data={preflight} loading={preflightLoading} />
+
+      <LivePrices feed={liveFeed} selected={chartSymbol} onSelect={selectSymbol} />
+
+      <LiveChart symbol={chartSymbol} quote={liveFeed.quotes[chartSymbol]} />
 
       {isPro && (
-        <div style={{ display: "flex", gap: 4, marginBottom: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <span style={{ fontSize: 8, color: "rgba(255,255,255,0.3)", fontFamily: MONO, letterSpacing: "0.1em", marginRight: 2 }}>ASSET CLASS:</span>
-          {[
-            { k: "ALL",       l: "All",         col: "#e8c96d" },
-            { k: "CRYPTO",    l: "Crypto",      col: "#f7931a" },
-            { k: "EQUITY",    l: "Equities",    col: "#22c55e" },
-            { k: "COMMODITY", l: "Commodities", col: "#eab308" },
-            { k: "FOREX",     l: "Forex",       col: "#3b82f6" },
-          ].map(({ k, l, col }) => {
-            const sel = assetClass === k;
-            return (
-              <button className="motion-press" key={k} data-testid={`btn-assetclass-${k.toLowerCase()}`} onClick={() => {
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div className="ti-filters">
+            {[{ k: "today", l: "Today" }, { k: "midterm", l: "Mid-Term" }, { k: "longterm", l: "Long-Term" }].map(t => (
+              <button className="motion-press" key={t.k} type="button" data-testid={`btn-tf-${t.k}`} aria-pressed={timeframe === t.k} onClick={() => setTimeframe(t.k)} >{t.l}</button>
+            ))}
+          </div>
+          {timeframe === "today" && (
+            <div className="ti-filters">
+              <span className="ti-caps">Horizon</span>
+              {Object.entries(TODAY_MODES).map(([key, m]) => (
+                <button className="ti-chip motion-press" key={key} type="button" data-testid={`btn-todaymode-${key}`} aria-pressed={todayMode === key} onClick={() => setTodayMode(key)}>
+                  {m.label}<small>{m.subtitle}</small>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="ti-filters">
+            <span className="ti-caps">Asset class</span>
+            {[["ALL", "All"], ["CRYPTO", "Crypto"], ["EQUITY", "Equities"], ["COMMODITY", "Commodities"], ["FOREX", "Forex"]].map(([k, l]) => (
+              <button className="ti-chip motion-press" key={k} type="button" data-testid={`btn-assetclass-${k.toLowerCase()}`} aria-pressed={assetClass === k} onClick={() => {
                 setAssetClass(k);
                 // FX has no perp market on HL — auto-flip to SPOT so the
                 // user doesn't sit in a permanently-empty PERP+FOREX state.
                 if (k === "FOREX" && marketTypeFilter === "PERP") setMarketTypeFilter("SPOT");
-              }} style={{
-                padding: "5px 10px", borderRadius: 6,
-                border: `1px solid ${sel ? col : "rgba(255,255,255,0.08)"}`,
-                background: sel ? `${col}15` : "transparent",
-                color: sel ? col : "rgba(255,255,255,0.4)",
-                fontFamily: MONO, fontSize: 9, cursor: "pointer", fontWeight: sel ? 700 : 400, letterSpacing: "0.06em",
               }}>{l}</button>
-            );
-          })}
-        </div>
-      )}
-
-      {isPro && (
-        <div style={{ display: "flex", gap: 4, marginBottom: 10, alignItems: "center" }}>
-          <span style={{ fontSize: 8, color: "rgba(255,255,255,0.3)", fontFamily: MONO, letterSpacing: "0.1em", marginRight: 2 }}>MARKET:</span>
-          {["PERP", "SPOT", "BOTH"].map(m => {
-            const col = m === "PERP" ? "#00d4ff" : m === "SPOT" ? "#a855f7" : "#e8c96d";
-            const sel = marketTypeFilter === m;
-            // FX has no perp listings on HL — disable PERP under FOREX class.
-            const disabled = assetClass === "FOREX" && m === "PERP";
-            return (
-              <button
-                key={m}
-                data-testid={`btn-market-${m}`}
-                onClick={() => { if (!disabled) setMarketTypeFilter(m); }}
-                disabled={disabled}
-                className="motion-press"
-                title={disabled ? "Forex has no perp market — use SPOT or BOTH" : ""}
-                style={{
-                  padding: "5px 12px", borderRadius: 6,
-                  border: `1px solid ${sel ? col : "rgba(255,255,255,0.08)"}`,
-                  background: sel ? `${col}15` : "transparent",
-                  color: disabled ? "rgba(255,255,255,0.15)" : sel ? col : "rgba(255,255,255,0.4)",
-                  fontFamily: MONO, fontSize: 9, cursor: disabled ? "not-allowed" : "pointer",
-                  fontWeight: sel ? 700 : 400, letterSpacing: "0.06em",
-                  opacity: disabled ? 0.5 : 1,
-                }}
-              >{m}</button>
-            );
-          })}
-        </div>
-      )}
-
-      <MacroPreFlight data={preflight} loading={preflightLoading} />
-
-      <button
-        data-testid="btn-generate-trades"
-        className="motion-press"
-        onClick={() => runTradeIdeas(false)}
-        disabled={loading}
-        style={{
-          width: "100%", height: 48, marginBottom: 16,
-          background: loading ? "rgba(201,168,76,0.04)" : "linear-gradient(135deg, rgba(201,168,76,0.12), rgba(201,168,76,0.06))",
-          border: `1px solid ${loading ? "rgba(201,168,76,0.1)" : "rgba(201,168,76,0.3)"}`,
-          borderRadius: 10, cursor: loading ? "not-allowed" : "pointer",
-          color: loading ? "rgba(255,255,255,0.3)" : "#e8c96d",
-          fontFamily: SERIF, fontStyle: "italic", fontWeight: 700, fontSize: 14,
-          letterSpacing: "0.02em",
-        }}
-      >
-        {loading ? "QuantBrain Analyzing..." : `Generate Top ${tradeCount} Trade Ideas ✦`}
-      </button>
-
-      {isElite && trades && !loading && (
-        <button
-          data-testid="btn-reroll-trades"
-            className="motion-press"
-          onClick={() => runTradeIdeas(true)}
-          style={{
-            width: "100%", height: 38, marginBottom: 16,
-            background: "transparent",
-            border: "1px solid rgba(201,168,76,0.25)",
-            borderRadius: 10, cursor: "pointer",
-            color: "#c9a84c",
-            fontFamily: MONO, fontWeight: 700, fontSize: 11,
-            letterSpacing: "0.08em",
-          }}
-        >
-          ↻ RE-ROLL FRESH (ELITE) — bypass shared cache
-        </button>
-      )}
-
-      {error === "PRO_REQUIRED" && (
-        <div style={{ textAlign: "center", padding: "32px 16px", background: "rgba(201,168,76,0.04)", border: "1px solid rgba(201,168,76,0.15)", borderRadius: 10 }}>
-          <div style={{ fontSize: 24, marginBottom: 10 }}>✦</div>
-          <div style={{ fontSize: 13, fontWeight: 700, color: "#e8c96d", fontFamily: SERIF, marginBottom: 8 }}>PRO FEATURE</div>
-          <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)", fontFamily: SANS, lineHeight: 1.7 }}>
-            AI Trade Ideas are exclusive to Pro subscribers.
+            ))}
+          </div>
+          <div className="ti-filters">
+            <span className="ti-caps">Market</span>
+            {["PERP", "SPOT", "BOTH"].map(m => {
+              // FX has no perp listings on HL — disable PERP under FOREX class.
+              const disabled = assetClass === "FOREX" && m === "PERP";
+              return (
+                <button className="ti-chip motion-press" key={m} type="button" data-testid={`btn-market-${m}`} aria-pressed={marketTypeFilter === m} disabled={disabled}
+                  title={disabled ? "Forex has no perp market — use SPOT or BOTH" : ""}
+                  onClick={() => { if (!disabled) setMarketTypeFilter(m); }}>{m}</button>
+              );
+            })}
           </div>
         </div>
       )}
 
-      {error === "MAINTENANCE" && (
-        <div style={{ textAlign: "center", padding: "32px 16px", background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10 }}>
-          <div style={{ fontSize: 24, marginBottom: 10 }}>🔧</div>
-          <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)", fontFamily: SANS }}>AI engine is under maintenance. Please try again shortly.</div>
+      <button type="button" data-testid="btn-generate-trades" className="ti-generate motion-press" onClick={() => runTradeIdeas(false)} disabled={loading}>
+        {loading ? <><span className="ti-spinner" aria-hidden="true" />QuantBrain Analyzing...</> : `Generate Top ${tradeCount} Trade Ideas ✦`}
+      </button>
+
+      {isElite && trades && !loading && (
+        <button type="button" data-testid="btn-reroll-trades" className="ti-reroll motion-press" onClick={() => runTradeIdeas(true)}>
+          ↻ RE-ROLL FRESH (ELITE) — BYPASS SHARED CACHE
+        </button>
+      )}
+
+      {error === "PRO_REQUIRED" && (
+        <div className="ti-card ti-note">
+          <div style={{ fontFamily: "var(--ti-serif)", color: "var(--ti-gold)", fontWeight: 700, marginBottom: 6 }}>✦ PRO FEATURE</div>
+          AI Trade Ideas are exclusive to Pro subscribers.
         </div>
       )}
 
+      {error === "MAINTENANCE" && (
+        <div className="ti-card ti-note">🔧 AI engine is under maintenance. Please try again shortly.</div>
+      )}
+
       {error && error !== "PRO_REQUIRED" && error !== "MAINTENANCE" && (
-        <div style={{ padding: "12px 14px", background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.2)", borderRadius: 8, marginBottom: 12 }}>
-          <div style={{ fontSize: 10, color: "#ef4444", fontFamily: MONO }}>{error}</div>
-        </div>
+        <div role="alert" className="ti-card ti-note" style={{ borderColor: "rgba(255,92,108,.4)", color: "var(--ti-down)" }}>{error}</div>
+      )}
+
+      {!trades && !loading && !error && (
+        <div className="ti-note">No ideas yet. Generate a batch to see evaluated setups.</div>
       )}
 
       {loading && <TradeIdeasThinking />}
 
       {evaluationSummary && (
-        <div data-testid="text-trade-evaluation-counts" style={{
-          margin: "0 0 10px", padding: "8px 10px",
-          borderLeft: "2px solid rgba(201,168,76,0.55)",
-          background: "rgba(201,168,76,0.045)",
-          color: "rgba(255,255,255,0.58)", fontFamily: MONO, fontSize: 9,
-          letterSpacing: "0.06em",
-        }}>
+        <div data-testid="text-trade-evaluation-counts" className="ti-summary">
           {evaluationSummary.passing} passing · {evaluationSummary.belowGate} below gate
         </div>
       )}
 
       {(tradesList.length > 0 || belowGateList.length > 0) && (
-        <div className="motion-tab-content" key={`${timeframe}:${todayMode}:${assetClass}:${marketTypeFilter}`} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div className="motion-tab-content" key={`${timeframe}:${todayMode}:${assetClass}:${marketTypeFilter}`} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {tradesList.map((trade, i) => {
             const locked = !isPro && i >= freeLimit;
             const id = tradeItemIds[i];
             return (
               <div key={id} style={{ position: "relative" }}>
-                <TradeIdeaCard trade={trade} rank={trade.rank || i + 1} mode={mode} isElite={isElite} locked={locked} onAlertCreated={onAlertCreated} animateIn={isNewTrade(id)} />
+                <TradeIdeaCard trade={trade} rank={trade.rank || i + 1} mode={mode} isElite={isElite} locked={locked} onAlertCreated={onAlertCreated} animateIn={isNewTrade(id)} dealDelay={i * DEAL_STEP_MS}
+                  expanded={expandedCard === id} onToggle={() => toggleCard(id)} linked={linkedSymbol === symbolOf(trade.asset)} />
                 {locked && (
                   <div style={{
                     position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center",
-                    background: "rgba(6,10,19,0.7)", borderRadius: 12, zIndex: 2,
+                    background: "rgba(6,10,19,0.7)", borderRadius: 18, zIndex: 2,
                   }}>
                     <div style={{ textAlign: "center" }}>
                       <div style={{ fontSize: 20, marginBottom: 6 }}>🔒</div>
-                      <div style={{ fontSize: 10, color: "#e8c96d", fontFamily: MONO, fontWeight: 700 }}>PRO</div>
+                      <div className="ti-caps" style={{ color: "var(--ti-gold)" }}>PRO</div>
                     </div>
                   </div>
                 )}
               </div>
             );
           })}
-          {belowGateList.map((record, index) => (
-            <section
-              key={`below-gate-${record.asset || "research"}-${index}`}
-              data-testid={`card-below-gate-${index}`}
-              aria-label={`${record.asset || "Research"} below gate`}
-              style={{
-                padding: "13px 14px",
-                background: "linear-gradient(110deg, rgba(25,28,33,0.94), rgba(18,21,26,0.88))",
-                border: "1px solid rgba(231,146,92,0.28)",
-                borderLeft: "3px solid rgba(231,146,92,0.72)",
-                borderRadius: 10,
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-                <div>
-                  <div style={{ fontFamily: SERIF, fontSize: 15, fontWeight: 700, color: "#d8d5ce" }}>
-                    {record.asset || "Unknown asset"}
-                    {record.direction && <span style={{ marginLeft: 8, fontFamily: MONO, fontSize: 9, color: "rgba(255,255,255,0.55)", letterSpacing: "0.08em" }}>{record.direction}</span>}
-                  </div>
-                  <div style={{ marginTop: 4, fontFamily: MONO, fontSize: 8, color: "#e6a277", fontWeight: 700, letterSpacing: "0.14em" }}>
-                    BELOW GATE · RESEARCH ONLY
-                  </div>
-                </div>
-                <span style={{
-                  flexShrink: 0, padding: "4px 7px", borderRadius: 4,
-                  background: "rgba(231,146,92,0.08)", border: "1px solid rgba(231,146,92,0.22)",
-                  color: "#e6a277", fontFamily: MONO, fontSize: 8, fontWeight: 700, letterSpacing: "0.08em",
-                }}>NOT APPROVED</span>
-              </div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 20px", marginTop: 12 }}>
-                <div>
-                  <div style={{ fontFamily: MONO, fontSize: 7, color: "rgba(255,255,255,0.34)", letterSpacing: "0.1em" }}>POST-HAIRCUT CONVICTION</div>
-                  <div style={{ marginTop: 3, fontFamily: MONO, fontSize: 11, color: "#d8d5ce" }}>
-                    {typeof record.postHaircutConvictionPct === "number" ? `${record.postHaircutConvictionPct}%` : "Unavailable"}
-                  </div>
-                  {record.convictionTrace&&<div style={{marginTop:6,fontSize:10,color:"#aab4c6"}}>
-                    Raw candidate score {record.convictionTrace.rawPct}% · calibrated {record.convictionTrace.calibratedPct}%.
-                    {" "}{record.convictionTrace.factors?.join(" · ")}
-                    {" "}This policy-adjusted score is not a measured win probability.
-                  </div>}
-                </div>
-                <div>
-                  <div style={{ fontFamily: MONO, fontSize: 7, color: "rgba(255,255,255,0.34)", letterSpacing: "0.1em" }}>MINIMUM REQUIRED</div>
-                  <div style={{ marginTop: 3, fontFamily: MONO, fontSize: 11, color: "#d8d5ce" }}>
-                    {typeof record.minimumConvictionPct === "number" ? `${record.minimumConvictionPct}%` : "Unavailable"}
-                  </div>
-                </div>
-              </div>
-              <div style={{ marginTop: 12, paddingTop: 9, borderTop: "1px solid rgba(255,255,255,0.07)" }}>
-                <div style={{ marginBottom: 5, fontFamily: MONO, fontSize: 7, color: "rgba(255,255,255,0.34)", letterSpacing: "0.1em" }}>VETO REASONS</div>
-                {Array.isArray(record.reasons) && record.reasons.length > 0 ? (
-                  <ul style={{ margin: 0, paddingLeft: 16, color: "#c2a995", fontFamily: SANS, fontSize: 10, lineHeight: 1.55 }}>
-                    {record.reasons.map((reason, reasonIndex) => <li key={`${reasonIndex}-${reason}`}>{reason}</li>)}
-                  </ul>
-                ) : (
-                  <div style={{ fontFamily: SANS, fontSize: 10, color: "rgba(255,255,255,0.42)" }}>No veto reasons supplied.</div>
-                )}
-              </div>
-            </section>
-          ))}
+          {belowGateList.map((record, index) => {
+            const id = `below-gate-${record.asset || "research"}-${index}`;
+            return (
+              <BelowGateCard key={id} record={record} index={index} dealDelay={(tradesList.length + index) * DEAL_STEP_MS}
+                expanded={expandedCard === id} onToggle={() => toggleCard(id)} linked={linkedSymbol === symbolOf(record.asset)} />
+            );
+          })}
         </div>
       )}
 
@@ -580,17 +521,17 @@ ${snap.sections}`;
           ? item
           : `${item.reason}${Number.isFinite(item.count) ? ` × ${item.count}` : ""}`);
         return (
-          <div data-testid="card-empty-trade-ideas" style={{ textAlign: "center", padding: "32px 16px", background: "rgba(239,68,68,0.04)", border: "1px solid rgba(239,68,68,0.15)", borderRadius: 10 }}>
+          <div data-testid="card-empty-trade-ideas" className="ti-card ti-note">
             <div style={{ fontSize: 28, marginBottom: 8 }}>{icon}</div>
-            <div data-testid="text-empty-headline" style={{ fontSize: 12, fontWeight: 700, color: "#ef4444", fontFamily: MONO, marginBottom: 6 }}>{headline}</div>
-            <div data-testid="text-empty-body" style={{ fontSize: 10, color: "rgba(255,255,255,0.4)", fontFamily: SANS }}>{body}</div>
-            {perRunNote && <div data-testid="text-empty-run-scope" style={{ fontSize: 9, color: "rgba(255,255,255,0.35)", fontFamily: MONO, marginTop: 7 }}>
+            <div data-testid="text-empty-headline" style={{ fontSize: 12, fontWeight: 700, color: "#ef4444", fontFamily: "var(--ti-mono)", marginBottom: 6 }}>{headline}</div>
+            <div data-testid="text-empty-body" style={{ fontSize: 12, color: "rgba(255,255,255,0.4)", fontFamily: "var(--ti-sans)" }}>{body}</div>
+            {perRunNote && <div data-testid="text-empty-run-scope" style={{ fontSize: 11, color: "rgba(255,255,255,0.35)", fontFamily: "var(--ti-mono)", marginTop: 7 }}>
               This request only{runTime ? ` · checked ${runTime}` : ""}
             </div>}
             {displayedChips && displayedChips.length > 0 && (
               <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 6, marginTop: 10 }}>
                 {displayedChips.map((r, i) => (
-                  <span key={i} data-testid={`chip-rejection-${i}`} style={{ fontSize: 9, fontFamily: MONO, color: "rgba(255,255,255,0.55)", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, padding: "3px 8px" }}>{r}</span>
+                  <span key={i} data-testid={`chip-rejection-${i}`} style={{ fontSize: 11, fontFamily: "var(--ti-mono)", color: "rgba(255,255,255,0.55)", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, padding: "3px 8px" }}>{r}</span>
                 ))}
               </div>
             )}
@@ -599,14 +540,11 @@ ${snap.sections}`;
       })()}
 
       {trades && tradesList.length === 0 && belowGateList.length === 0 && !loading && evaluationCount !== 0 && (
-        <div data-testid="card-evaluation-data-unavailable" role="alert" style={{
-          padding: "14px 16px", background: "rgba(239,68,68,0.055)",
-          border: "1px solid rgba(239,68,68,0.22)", borderRadius: 9,
-        }}>
-          <div style={{ fontFamily: MONO, fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: "#ef7777" }}>
+        <div data-testid="card-evaluation-data-unavailable" role="alert" className="ti-card" style={{ padding: "14px 16px", borderColor: "rgba(255,92,108,.35)" }}>
+          <div style={{ fontFamily: "var(--ti-mono)", fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", color: "#ef7777" }}>
             EVALUATION DATA UNAVAILABLE
           </div>
-          <div style={{ marginTop: 6, fontFamily: SANS, fontSize: 10, lineHeight: 1.55, color: "rgba(255,255,255,0.52)" }}>
+          <div style={{ marginTop: 6, fontFamily: "var(--ti-sans)", fontSize: 12, lineHeight: 1.55, color: "rgba(255,255,255,0.52)" }}>
             This response contains no passing cards or below-gate research records, so its evaluation result cannot be verified.
           </div>
           <button
@@ -617,7 +555,7 @@ ${snap.sections}`;
             style={{
               marginTop: 10, padding: "7px 10px", borderRadius: 5,
               border: "1px solid rgba(239,119,119,0.3)", background: "rgba(239,119,119,0.07)",
-              color: "#ef9999", fontFamily: MONO, fontSize: 8, fontWeight: 700,
+              color: "#ef9999", fontFamily: "var(--ti-mono)", fontSize: 8, fontWeight: 700,
               letterSpacing: "0.08em", cursor: loading ? "not-allowed" : "pointer",
             }}
           >RETRY EVALUATION</button>

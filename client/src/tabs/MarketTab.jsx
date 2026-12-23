@@ -19,7 +19,15 @@ const C = {
 };
 
 // ── Symbol lists ──────────────────────────────────────────────────────────────
-const CRYPTO_SYMS  = ["BTC","ETH","SOL","BNB","XRP","AVAX","DOGE","LINK","ARB","PEPE","ADA","DOT","UNI","AAVE","NEAR","SUI","APT","OP","TIA","SEI","JUP","ONDO","RENDER","INJ","FET","TAO","PENDLE","HBAR","TRUMP","HYPE","WIF"];
+const CRYPTO_SYMS  = [
+  "BTC","ETH","SOL","BNB","XRP","AVAX","DOGE","LINK","ARB","PEPE",
+  "ADA","DOT","POL","UNI","AAVE","NEAR","SUI","APT","OP","TIA",
+  "SEI","JUP","ONDO","RENDER","INJ","FET","TAO","PENDLE","HBAR","TRUMP","HYPE","WIF",
+  "LTC","FARTCOIN","SPX","ENA","ZEC","ATOM","PYTH","STRK","ALGO","XLM",
+  "FIL","ICP","KAS","LDO","DYDX","GMX","CRV","SNX","COMP","SUSHI",
+  "ZRO","NOT","HMSTR","GOAT","MOODENG","POPCAT","BRETT","PNUT",
+  "BONK","SHIB","FLOKI","NEIRO",
+];
 const EQUITY_SYMS  = ["TSLA","NVDA","AAPL","GOOGL","META","MSFT","AMZN","MSTR","AMD","PLTR","COIN","HOOD","NFLX","ORCL","TSM","GME","RIVN","BABA","HIMS","CRCL"];
 const METALS_SYMS  = ["XAU","XAG","WTI","BRENT","NATGAS","COPPER","PLATINUM"];
 const FOREX_SYMS   = ["EURUSD","GBPUSD","USDJPY","USDCHF","AUDUSD","USDCAD","NZDUSD","EURGBP","EURJPY","GBPJPY","USDMXN","USDZAR","USDTRY","USDSGD"];
@@ -60,7 +68,7 @@ function hlPerpFor(sym, storePerps) {
 // ── Price formatters ──────────────────────────────────────────────────────────
 function fmt(price, sym) {
   if (!price || isNaN(price) || price <= 0) return "--";
-  if (sym === "PEPE" || sym === "BONK") return "$" + price.toFixed(8);
+  if (sym === "PEPE" || sym === "BONK" || sym === "SHIB" || sym === "FLOKI" || sym === "NEIRO") return "$" + price.toFixed(8);
   if (price >= 10000) return "$" + price.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   if (price >= 1000)  return "$" + price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (price >= 100)   return "$" + price.toFixed(2);

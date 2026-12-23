@@ -125,7 +125,7 @@ const SERIF = "'Playfair Display', Georgia, serif";
 const MONO  = "'IBM Plex Mono', monospace";
 const SANS  = "'Barlow', system-ui, sans-serif";
 
-const pct=(v,d=2)=>{const n=Number(v);if(isNaN(n))return"—";return(n>=0?"+":"")+n.toFixed(d)+"%";};
+const pct=(v,d=2)=>{const n=Number(v);if(v==null||isNaN(n))return"—";return(n>=0?"+":"")+n.toFixed(d)+"%";};
 
 function isNYSEOpen(){
   const now=new Date();

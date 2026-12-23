@@ -745,13 +745,16 @@ process.on("uncaughtException", (err) => {
   startDailyCryptoCollectionScheduler();
   const { startIntradayMacroScheduler } = await import("./rotation/intradayMacroJob");
   startIntradayMacroScheduler();
-  // Daily 6 AM ET email brief + Saturday 10 AM ET weekly email update —
-  // these go to subscribers and must keep firing automatically. Their inner
-  // Telegram autoposter calls (dailyBrief.ts ~942) remain disabled per
-  // owner request; only the email side runs.
-  startDailyBriefScheduler();
+  // Daily 6 AM local email brief + Saturday 10 AM ET weekly email update —
+  // only run automatically in production (Railway) so Replit dev never sends
+  // duplicate or degraded emails using its separate dev database.
+  if (isProduction || process.env.ENABLE_DEV_EMAIL_SCHEDULERS === "true") {
+    startDailyBriefScheduler();
+    startWeeklyUpdateScheduler();
+  } else {
+    console.log("[email-schedulers] Disabled in non-production environment (set ENABLE_DEV_EMAIL_SCHEDULERS=true to opt in).");
+  }
   startPositionEventScheduler();
-  startWeeklyUpdateScheduler();
   const { startPortfolioAdvisorScheduler } = await import("./lib/portfolioAdvisor");
   startPortfolioAdvisorScheduler();
   startOutcomeResolver();

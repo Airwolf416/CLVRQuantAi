@@ -3,9 +3,15 @@
 // Import from here instead of defining inline in routes.ts.
 
 export const CRYPTO_SYMS = [
+  // Original 32
   "BTC","ETH","SOL","WIF","DOGE","AVAX","LINK","ARB","PEPE","XRP",
   "BNB","ADA","DOT","POL","UNI","AAVE","NEAR","SUI","APT","OP",
   "TIA","SEI","JUP","ONDO","RENDER","INJ","FET","TAO","PENDLE","HBAR","TRUMP","HYPE",
+  // Added 32 live Hyperliquid majors (full Phantom perps coverage)
+  "LTC","FARTCOIN","SPX","ENA","ZEC","ATOM","PYTH","STRK","ALGO","XLM",
+  "FIL","ICP","KAS","LDO","DYDX","GMX","CRV","SNX","COMP","SUSHI",
+  "ZRO","NOT","HMSTR","GOAT","MOODENG","POPCAT","BRETT","PNUT",
+  "BONK","SHIB","FLOKI","NEIRO",
 ];
 
 // Non-crypto asset registry for the Yahoo-fed signal pipeline.
@@ -40,6 +46,11 @@ export const CRYPTO_BASE: Record<string, number> = {
   PEPE:0.0000072,XRP:2.1,BNB:600,ADA:0.65,DOT:6.5,POL:0.55,UNI:9.5,AAVE:220,
   NEAR:4.5,SUI:2.8,APT:8.2,OP:1.8,TIA:5.2,SEI:0.35,JUP:0.85,ONDO:1.2,
   RENDER:6.5,INJ:18,FET:1.5,TAO:380,PENDLE:3.8,HBAR:0.18,TRUMP:3.5,HYPE:31,
+  LTC:85,FARTCOIN:0.35,SPX:0.55,ENA:0.35,ZEC:45,ATOM:4.5,PYTH:0.15,STRK:0.05,
+  ALGO:0.20,XLM:0.25,FIL:2.8,ICP:5.5,KAS:0.08,LDO:0.95,DYDX:0.65,GMX:15,
+  CRV:0.55,SNX:0.85,COMP:42,SUSHI:0.65,ZRO:2.5,NOT:0.0025,HMSTR:0.0015,
+  GOAT:0.08,MOODENG:0.06,POPCAT:0.20,BRETT:0.04,PNUT:0.15,
+  BONK:0.000015,SHIB:0.000012,FLOKI:0.00007,NEIRO:0.0002,
 };
 
 export const BINANCE_MAP: Record<string, string> = {
@@ -49,6 +60,11 @@ export const BINANCE_MAP: Record<string, string> = {
   NEAR:"NEARUSDT",SUI:"SUIUSDT",APT:"APTUSDT",OP:"OPUSDT",TIA:"TIAUSDT",
   SEI:"SEIUSDT",JUP:"JUPUSDT",ONDO:"ONDOUSDT",RENDER:"RENDERUSDT",FET:"FETUSDT",
   HBAR:"HBARUSDT",TRUMP:"TRUMPUSDT",HYPE:"HYPEUSDT",
+  LTC:"LTCUSDT",ENA:"ENAUSDT",ZEC:"ZECUSDT",ATOM:"ATOMUSDT",PYTH:"PYTHUSDT",
+  STRK:"STRKUSDT",ALGO:"ALGOUSDT",XLM:"XLMUSDT",FIL:"FILUSDT",ICP:"ICPUSDT",
+  LDO:"LDOUSDT",DYDX:"DYDXUSDT",GMX:"GMXUSDT",CRV:"CRVUSDT",SNX:"SNXUSDT",
+  COMP:"COMPUSDT",SUSHI:"SUSHIUSDT",ZRO:"ZROUSDT",NOT:"NOTUSDT",HMSTR:"HMSTRUSDT",
+  PNUT:"PNUTUSDT",BONK:"BONKUSDT",SHIB:"SHIBUSDT",FLOKI:"FLOKIUSDT",NEIRO:"NEIROUSDT",
 };
 
 export const BINANCE_SYMS = Object.values(BINANCE_MAP);
@@ -57,15 +73,35 @@ export const HL_PERP_SYMS = [
   "BTC","ETH","SOL","WIF","DOGE","AVAX","LINK","ARB","kPEPE","XRP",
   "BNB","ADA","DOT","POL","UNI","AAVE","NEAR","SUI","APT","OP",
   "TIA","SEI","JUP","ONDO","RENDER","INJ","FET","TAO","PENDLE","HBAR","TRUMP","HYPE",
+  "LTC","FARTCOIN","SPX","ENA","ZEC","ATOM","PYTH","STRK","ALGO","XLM",
+  "FIL","ICP","KAS","LDO","DYDX","GMX","CRV","SNX","COMP","SUSHI",
+  "ZRO","NOT","HMSTR","GOAT","MOODENG","POPCAT","BRETT","PNUT",
+  "kBONK","kSHIB","kFLOKI","kNEIRO",
 ];
 
-export const HL_TO_APP: Record<string, string> = { kPEPE: "PEPE" };
-export const APP_TO_HL: Record<string, string> = { PEPE: "kPEPE" };
+export const HL_TO_APP: Record<string, string> = {
+  kPEPE: "PEPE",
+  kBONK: "BONK",
+  kSHIB: "SHIB",
+  kFLOKI: "FLOKI",
+  kNEIRO: "NEIRO",
+};
+export const APP_TO_HL: Record<string, string> = {
+  PEPE: "kPEPE",
+  BONK: "kBONK",
+  SHIB: "kSHIB",
+  FLOKI: "kFLOKI",
+  NEIRO: "kNEIRO",
+};
 
 // Hyperliquid perp price scaling — kXXX tokens are quoted per 1000 tokens.
 // Multiply the raw markPx/perpPrice by this factor to get the per-token USD price.
 export const HL_SCALE_FACTORS: Record<string, number> = {
   kPEPE: 0.001, // 1 kPEPE contract = 1000 PEPE → price_per_PEPE = markPx × 0.001
+  kBONK: 0.001,
+  kSHIB: 0.001,
+  kFLOKI: 0.001,
+  kNEIRO: 0.001,
 };
 
 // Must match the frontend MarketTab EQUITY_SYMS exactly

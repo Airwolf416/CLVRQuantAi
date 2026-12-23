@@ -1,10 +1,14 @@
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import {
   ScanLine, Upload, X, Zap, Clock, TrendingUp, Calendar,
   Info, Share2, RotateCcw, AlertTriangle, Camera, Sparkles,
 } from "lucide-react";
 import { apiFetch } from "../lib/apiClient";
 import LiveOverlayChart from "../components/chartai/LiveOverlayChart.jsx";
+import {
+  verifyChartAiSwingCallBeforeRender,
+  formatSignedPct,
+} from "../../../shared/chartAiSwingGuards.js";
 
 // AI provider tagline shown in the header so users know which model is
 // powering the analysis (matches server-side CLAUDE_MODEL = sonnet-4-6).
@@ -256,18 +260,37 @@ export default function ChartAITab({ C, MONO, SERIF, SANS, isMobile }) {
 
   const copySummary = async () => {
     if (!result) return;
-    const tps = (result.take_profits || []).map(tp => `TP${tp.level} ${fmtPrice(tp.price)}`).join(" · ");
+    const stopDist = result.stop_distance_label ? ` (${result.stop_distance_label}${result.wide_stop_warning ? ` — ${result.wide_stop_warning}` : ""})` : "";
+    const tps = (result.take_profits || []).map(tp => {
+      const dist = tp.distance_pct != null ? ` ${formatSignedPct(tp.distance_pct)}` : "";
+      const rr = tp.rr != null ? ` · R:R ${Number(tp.rr).toFixed(2)}` : "";
+      return `TP${tp.level} ${fmtPrice(tp.price)}${dist}${rr}`;
+    }).join(" | ");
+    const headlineRr = result.headline_rr_label || (result.risk_reward != null ? `R:R ${Number(result.risk_reward).toFixed(2)} (to TP1)` : "R:R —");
+    const conflictLine = result.engine_conflict?.conflict
+      ? `Conflict: ${result.engine_conflict.summary}${result.engine_conflict.explanation ? ` — ${result.engine_conflict.explanation}` : ""}`
+      : "";
+    const unlockLine = result.token_unlock?.verified ? `Unlock: ${result.token_unlock.summary}` : "";
     const txt = [
       `CLVRQuant Chart AI · ${horizon.toUpperCase()}${asset ? " · " + asset.toUpperCase() : ""}`,
       `Direction: ${String(result.direction).toUpperCase()}  (Conf ${result.confidence ?? "—"})`,
       `Entry: ${fmtPrice(result.entry?.price)} (${result.entry?.type || "market"})`,
-      `Stop:  ${fmtPrice(result.stop_loss)}`,
+      `Stop:  ${fmtPrice(result.stop_loss)}${stopDist}`,
       tps,
-      `R:R ${result.risk_reward ?? "—"}`,
+      headlineRr,
+      conflictLine,
+      unlockLine,
       result.reasoning ? `\n${result.reasoning}` : "",
     ].filter(Boolean).join("\n");
     try { await navigator.clipboard.writeText(txt); } catch {}
   };
+
+  // Pre-render R:R self-check: blocks the swing call card and logs any
+  // mismatch > 0.05 between displayed R:R and recomputed entry/stop/TP math.
+  const preRenderCheck = useMemo(() => {
+    if (!result) return { ok: true, blocked: false, mismatches: [] };
+    return verifyChartAiSwingCallBeforeRender(result);
+  }, [result]);
 
   // ── Styles (theme-aware) ──────────────────────────────────────────────────
   const card = {
@@ -570,8 +593,27 @@ export default function ChartAITab({ C, MONO, SERIF, SANS, isMobile }) {
         </div>
       )}
 
+      {/* ─── Pre-render self-check block banner ─────────────────── */}
+      {result && !loading && preRenderCheck.blocked && (
+        <div data-testid="card-chart-blocked" style={{ ...card, border: "1px solid rgba(255,64,96,.55)", background: "rgba(255,64,96,.08)" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontFamily: MONO, fontSize: 12, color: "#ff4060", fontWeight: 700, marginBottom: 8 }}>
+            <AlertTriangle size={15}/> SWING CALL BLOCKED — R:R SELF-CHECK MISMATCH
+          </div>
+          <div style={{ fontFamily: MONO, fontSize: 11, color: C.text, lineHeight: 1.55, marginBottom: 12 }}>
+            {preRenderCheck.reason}
+          </div>
+          <button
+            data-testid="btn-analyze-another-blocked"
+            onClick={analyzeAnother}
+            style={{ ...btnBase, background: ACCENT, color: "#fff", border: "none" }}
+          >
+            <RotateCcw size={13} style={{ verticalAlign: "middle", marginRight: 6 }}/>Analyze another
+          </button>
+        </div>
+      )}
+
       {/* ─── Results card ───────────────────────────────────────── */}
-      {result && !loading && (
+      {result && !loading && !preRenderCheck.blocked && (
         <div data-testid="card-chart-result" style={{ ...card, padding: 0, overflow: "hidden" }}>
           {/* direction + confidence */}
           <div style={{ padding: "16px 18px", borderBottom: `1px solid ${C.border}` }}>
@@ -619,6 +661,28 @@ export default function ChartAITab({ C, MONO, SERIF, SANS, isMobile }) {
             </div>
           </div>
 
+          {/* direction conflict with platform signals engine */}
+          {result.engine_conflict?.conflict && (
+            <div data-testid="banner-engine-conflict" style={{
+              padding: "12px 18px",
+              borderBottom: `1px solid ${C.border}`,
+              background: "rgba(232,168,56,.10)",
+              borderLeft: "3px solid #e8a838",
+            }}>
+              <div style={{ fontFamily: MONO, fontSize: 10, color: "#e8a838", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 4 }}>
+                SIGNALS ENGINE CONFLICT
+              </div>
+              <div style={{ fontFamily: MONO, fontSize: 12, color: C.text, fontWeight: 600, marginBottom: 4 }}>
+                {result.engine_conflict.engine_label} · Chart AI: {result.engine_conflict.chart_direction}
+              </div>
+              {result.engine_conflict.explanation && (
+                <div style={{ fontFamily: MONO, fontSize: 11, color: C.muted2, lineHeight: 1.5 }}>
+                  {result.engine_conflict.explanation}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* key levels table */}
           {result.direction !== "no_trade" && (
             <div style={{ padding: "14px 18px", borderBottom: `1px solid ${C.border}` }}>
@@ -628,6 +692,7 @@ export default function ChartAITab({ C, MONO, SERIF, SANS, isMobile }) {
                   <tr>
                     <th style={{ textAlign: "left", padding: "6px 0", color: C.muted, fontWeight: 600, fontSize: 10, letterSpacing: "0.12em", borderBottom: `1px solid ${C.border}` }}>LEVEL</th>
                     <th style={{ textAlign: "right", padding: "6px 0", color: C.muted, fontWeight: 600, fontSize: 10, letterSpacing: "0.12em", borderBottom: `1px solid ${C.border}` }}>PRICE</th>
+                    <th style={{ textAlign: "right", padding: "6px 0", color: C.muted, fontWeight: 600, fontSize: 10, letterSpacing: "0.12em", borderBottom: `1px solid ${C.border}` }}>DIST / R:R</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -638,11 +703,34 @@ export default function ChartAITab({ C, MONO, SERIF, SANS, isMobile }) {
                     <td data-testid="text-entry-price" style={{ padding: "8px 0", borderBottom: `1px solid ${C.border}`, color: C.text, textAlign: "right", fontWeight: 600 }}>
                       ${fmtPrice(result.entry?.price)}
                     </td>
+                    <td style={{ padding: "8px 0", borderBottom: `1px solid ${C.border}`, color: C.muted, textAlign: "right", fontSize: 10 }}>
+                      0.0%
+                    </td>
                   </tr>
                   <tr>
-                    <td style={{ padding: "8px 0", borderBottom: `1px solid ${C.border}`, color: "#ff4060" }}>Stop Loss</td>
+                    <td style={{ padding: "8px 0", borderBottom: `1px solid ${C.border}`, color: "#ff4060" }}>
+                      Stop Loss
+                      {result.wide_stop && (
+                        <span data-testid="badge-wide-stop" style={{
+                          display: "inline-block",
+                          marginLeft: 6,
+                          padding: "2px 6px",
+                          borderRadius: 4,
+                          fontSize: 9,
+                          fontWeight: 700,
+                          background: "rgba(255,64,96,.16)",
+                          border: "1px solid rgba(255,64,96,.45)",
+                          color: "#ff4060",
+                        }}>
+                          {result.wide_stop_warning || "wide stop — small size required"}
+                        </span>
+                      )}
+                    </td>
                     <td data-testid="text-stop-loss" style={{ padding: "8px 0", borderBottom: `1px solid ${C.border}`, color: "#ff4060", textAlign: "right", fontWeight: 600 }}>
                       ${fmtPrice(result.stop_loss)}
+                    </td>
+                    <td data-testid="text-stop-distance" style={{ padding: "8px 0", borderBottom: `1px solid ${C.border}`, color: "#ff4060", textAlign: "right", fontSize: 10 }}>
+                      {result.stop_distance_label || (result.stop_distance_pct != null ? `stop ${formatSignedPct(result.stop_distance_pct)} from entry` : "—")}
                     </td>
                   </tr>
                   {(result.take_profits || []).map(tp => (
@@ -651,12 +739,16 @@ export default function ChartAITab({ C, MONO, SERIF, SANS, isMobile }) {
                       <td data-testid={`text-tp-${tp.level}`} style={{ padding: "8px 0", borderBottom: `1px solid ${C.border}`, color: "#00c787", textAlign: "right", fontWeight: 600 }}>
                         ${fmtPrice(tp.price)}
                       </td>
+                      <td data-testid={`text-tp-${tp.level}-metrics`} style={{ padding: "8px 0", borderBottom: `1px solid ${C.border}`, color: "#00c787", textAlign: "right", fontSize: 10 }}>
+                        {tp.distance_pct != null ? `${formatSignedPct(tp.distance_pct)}` : "—"}
+                        {tp.rr != null ? ` · R:R ${Number(tp.rr).toFixed(2)}` : ""}
+                      </td>
                     </tr>
                   ))}
                   <tr>
-                    <td style={{ padding: "8px 0", color: C.muted2 }}>R:R</td>
-                    <td data-testid="text-rr" style={{ padding: "8px 0", color: C.text, textAlign: "right", fontWeight: 600 }}>
-                      {result.risk_reward != null ? Number(result.risk_reward).toFixed(2) : "—"}
+                    <td style={{ padding: "8px 0", color: C.muted2 }}>Headline R:R</td>
+                    <td colSpan={2} data-testid="text-rr" style={{ padding: "8px 0", color: C.text, textAlign: "right", fontWeight: 600 }}>
+                      {result.headline_rr_label || (result.risk_reward != null ? `R:R ${Number(result.risk_reward).toFixed(2)} (to TP1)` : "—")}
                     </td>
                   </tr>
                 </tbody>
@@ -698,6 +790,35 @@ export default function ChartAITab({ C, MONO, SERIF, SANS, isMobile }) {
               }}>
                 {result.reasoning}
               </blockquote>
+            </div>
+          )}
+
+          {/* token unlock verification */}
+          {result.token_unlock?.verified && (
+            <div data-testid="panel-token-unlock" style={{ padding: "10px 18px", borderBottom: `1px solid ${C.border}` }}>
+              <div style={{ ...labelMono, marginBottom: 4 }}>Token Unlock (Verified)</div>
+              <div style={{ fontFamily: MONO, fontSize: 11, color: C.text, lineHeight: 1.55 }}>
+                {result.token_unlock.summary}
+              </div>
+              {result.token_unlock.disagreement_flagged && result.token_unlock.disagreement_note && (
+                <div style={{ fontFamily: MONO, fontSize: 10, color: "#e8a838", marginTop: 4 }}>
+                  {result.token_unlock.disagreement_note}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* historical price claim checks */}
+          {Array.isArray(result.historical_claims) && result.historical_claims.length > 0 && (
+            <div data-testid="panel-historical-claims" style={{ padding: "10px 18px", borderBottom: `1px solid ${C.border}` }}>
+              <div style={{ ...labelMono, marginBottom: 6 }}>Historical Price Checks</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                {result.historical_claims.map((hc, idx) => (
+                  <div key={idx} style={{ fontFamily: MONO, fontSize: 10, color: hc.verified ? "#00c787" : "#e8a838", lineHeight: 1.45 }}>
+                    <strong>[{hc.status.toUpperCase()}]</strong> {hc.claim} — {hc.note}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 

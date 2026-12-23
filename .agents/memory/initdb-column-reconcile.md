@@ -30,3 +30,20 @@ reads/writes in one pass or you whack-a-mole through restarts.
   outer init transaction. Idempotent only — no DROP, no ALTER TYPE, no row backfill.
 - A rename leaves the OLD column in place with its data; copying old->new touches
   existing rows, so propose that as a separate opt-in migration, not part of boot.
+
+## Longer keys require existing-column compatibility
+
+When a key changes from a date-only value to a longer scoped identifier, check
+the existing database's length limit. A wider declaration in `CREATE TABLE IF
+NOT EXISTS` does not widen an older column.
+
+**Why:** Railway's morning-email logs showed successful sends before the
+subscriber-local scheduling change, then repeated delivery-group claim failures
+with PostgreSQL's `value too long for type character varying`. The scheduler
+continued running, but no emails reached the send stage.
+
+**How to apply:** Confirm the failing write and plan an explicitly authorized,
+non-destructive widening migration for the external production database. Preserve
+delivery records and uniqueness constraints; do not clear duplicate-protection
+claims as a workaround. Report database failures separately from already-claimed
+slots, rather than making a failed claim look like a completed delivery.

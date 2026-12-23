@@ -231,7 +231,7 @@ export async function fetchBinancePrices(): Promise<Record<string, any>> {
           recordPrice(sym, price);
           result[sym] = {
             price,
-            chg: hlData[sym]?.dayChg ?? (CRYPTO_BASE[sym] ? +((price - CRYPTO_BASE[sym]) / CRYPTO_BASE[sym] * 100).toFixed(2) : 0),
+            chg: hlData[sym]?.dayChg ?? null,
             funding: hlData[sym]?.funding || 0,
             oi: hlData[sym]?.oi || 0,
             perpPrice: price,

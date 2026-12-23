@@ -1,27 +1,23 @@
 import { useState } from "react";
 import { apiFetch } from "../../lib/apiClient";
+import { symbolOf } from "./candles.js";
+import { Conviction, ConvictionChain, WhyDetails, ideaName } from "./TradeIdeaParts.jsx";
+import IdeaChart from "./IdeaChart.jsx";
+import TapToExpand from "./TapToExpand.jsx";
 
 const MONO = "'IBM Plex Mono', monospace";
-const SERIF = "'Playfair Display', Georgia, serif";
 const SANS = "'Barlow', system-ui, sans-serif";
-
-function convictionColor(v) {
-  if (v >= 65) return "#22c55e";
-  if (v >= 40) return "#f59e0b";
-  return "#ef4444";
-}
 
 function copyToClipboard(text) {
   try { navigator.clipboard.writeText(text); } catch { }
 }
 
-export default function TradeIdeaCard({ trade, rank, mode, isElite, locked, onAlertCreated, animateIn = false }) {
+export default function TradeIdeaCard({ trade, rank, mode, isElite, locked, onAlertCreated, animateIn = false, dealDelay = 0, expanded = false, onToggle, linked = false }) {
+  // Latched at mount so later price re-renders can't cut the entrance short.
+  const [deal] = useState(animateIn);
   const [copied, setCopied] = useState(false);
   const [alertStatus, setAlertStatus] = useState(null);
   const isLong = trade.direction === "LONG";
-  const borderColor = trade.kronos ? "#c9a84c" : isLong ? "#22c55e" : "#ef4444";
-  const dirColor = isLong ? "#22c55e" : "#ef4444";
-  const dirEmoji = isLong ? "🟢" : "🔴";
 
   const entry = trade.entry;
   const tp1 = trade.tp1?.price || trade.tp1;
@@ -29,15 +25,19 @@ export default function TradeIdeaCard({ trade, rank, mode, isElite, locked, onAl
   const tp1Pct = entry && tp1 ? (((tp1 - entry) / entry) * 100).toFixed(1) : null;
   const slPct = entry && sl ? (((sl - entry) / entry) * 100).toFixed(1) : null;
   const rr = trade.tp1?.rr || (entry && tp1 && sl ? `${(Math.abs(tp1 - entry) / Math.abs(entry - sl)).toFixed(1)}:1` : "—");
-  const rawConviction = trade.conviction || 0;
+  const rawConviction = typeof trade.conviction === "number" ? trade.conviction : null;
   // ConvictionCap (May 2026): if the server capped the displayed value,
   // show that — never the raw ≥50 number — and surface a REVIEW chip so
   // users know the historical record above this threshold is unreliable.
   const hasCap = typeof trade.displayedConviction === "number"
-    && trade.displayedConviction < rawConviction;
-  const conviction = hasCap ? trade.displayedConviction : rawConviction;
+    && trade.displayedConviction < (rawConviction ?? 0);
+  // 1-decimal headline: the post-haircut score, unless a server cap lowered it.
+  const postHaircut = typeof trade.hardener?.postHaircutConvictionPct === "number" ? trade.hardener.postHaircutConvictionPct : null;
+  const offListCapped = postHaircut != null && rawConviction != null && rawConviction < Math.round(postHaircut);
+  const conviction = hasCap ? trade.displayedConviction
+    : offListCapped || postHaircut == null ? rawConviction : postHaircut;
+  const haircutNames = { chase: "Chase (late entry after a big 24h move)", crowded: "Crowding", "low-sample": "Low sample (under 30 resolved trades)" };
   const reviewFlag = !!trade.highConvictionReview;
-  const cColor = convictionColor(conviction);
 
   const fmtP = (p) => {
     if (!p && p !== 0) return "—";
@@ -128,51 +128,45 @@ export default function TradeIdeaCard({ trade, rank, mode, isElite, locked, onAl
   return (
     <div
       data-testid={`trade-idea-card-${rank}`}
-      className={animateIn ? "motion-card-enter" : undefined}
+      data-symbol={symbolOf(trade.asset)}
+      className={`ti-card ti-idea ${trade.kronos ? "ti-idea--kronos" : "ti-idea--pass"}${deal ? " ti-deal" : ""}${linked ? " ti-idea--linked" : ""}`}
       style={{
-        background: locked ? "#0c1220" : "#0c1220",
-        border: "1px solid rgba(201,168,76,0.15)",
-        borderLeft: `4px solid ${borderColor}`,
-        borderRadius: 12,
-        overflow: "hidden",
         filter: locked ? "blur(6px)" : "none",
         userSelect: locked ? "none" : "auto",
         pointerEvents: locked ? "none" : "auto",
         position: "relative",
+        "--ti-delay": `${deal ? dealDelay : 0}ms`,
       }}
     >
       {trade.kronos && (
-        <div style={{ background: "rgba(201,168,76,0.08)", padding: "4px 12px", display: "flex", alignItems: "center", gap: 6, borderBottom: "1px solid rgba(201,168,76,0.1)" }}>
-          <span style={{ fontSize: 10 }}>⚡</span>
-          <span style={{ fontSize: 8, fontWeight: 700, color: "#c9a84c", fontFamily: MONO, letterSpacing: "0.1em" }}>KRONOS — HIGH CONVICTION</span>
-        </div>
+        <div className="ti-caps" style={{ padding: "6px 14px", color: "var(--ti-gold)", background: "rgba(201,168,76,0.08)" }}>⚡ Kronos — high conviction</div>
       )}
 
-      <div style={{ padding: "14px 14px 0" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 }}>
+      <TapToExpand expanded={expanded} onToggle={onToggle} disabled={locked} label={symbolOf(trade.asset)}>
+      <IdeaChart asset={trade.asset} expanded={expanded} entry={entry} levels={[
+        { kind: "entry", label: "Entry", value: Number(entry) },
+        { kind: "target", label: "Target", value: Number(tp1) },
+        { kind: "stop", label: "Stop", value: Number(sl) },
+      ]} />
+      <div className="ti-idea-pad">
+        <div className="ti-idea-head">
           <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}>
-              <span style={{ fontSize: 12, fontWeight: 900, color: "#e0e0e0", fontFamily: MONO }}>#{rank}</span>
-              {mode === "pro" && trade.tradeType && (
-                <span style={{ fontSize: 8, color: "rgba(255,255,255,0.4)", fontFamily: MONO }}>{trade.tradeType}</span>
-              )}
+            <span className="ti-idea-name">{ideaName(trade.asset) || "—"}</span>
+            <span className="ti-idea-dir">{trade.direction}</span>
+            <div className="ti-caps" style={{ marginTop: 4 }}>
+              #{rank}
+              {mode === "pro" && trade.tradeType ? ` · ${trade.tradeType}` : ""}
+              {mode === "pro" && trade.volRegime ? ` · Vol ${trade.volRegime}` : ""}
             </div>
-            <div style={{ fontSize: 15, fontWeight: 900, color: "#e0e0e0", fontFamily: SERIF }}>{trade.asset}</div>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            {mode === "pro" && trade.volRegime && (
-              <span style={{ fontSize: 8, color: "rgba(255,255,255,0.4)", fontFamily: MONO }}>Vol: {trade.volRegime === "HIGH" ? "🔴" : trade.volRegime === "LOW" ? "🟢" : "🟡"} {trade.volRegime}</span>
-            )}
-            <span style={{
-              fontSize: 11, fontWeight: 800, color: dirColor,
-              background: `${dirColor}15`, border: `1px solid ${dirColor}40`,
-              borderRadius: 6, padding: "4px 10px", fontFamily: MONO,
-            }}>
-              {dirEmoji} {trade.direction}
-            </span>
-          </div>
+          <span className="ti-pill ti-pill--pass">PASSING</span>
         </div>
+        <Conviction value={conviction} label="CONVICTION" color="var(--ti-up)" testId={`text-conviction-${trade.asset || "card"}`} />
+        {reviewFlag && (
+          <div data-testid={`chip-review-${trade.asset || "card"}`} className="ti-pill ti-pill--below" style={{ display: "inline-block", marginTop: 6 }}>REVIEW</div>
+        )}
       </div>
+      </TapToExpand>
 
       <div style={{ padding: "0 14px", borderTop: "1px solid rgba(201,168,76,0.08)" }}>
         <div style={{ display: "grid", gridTemplateColumns: mode === "pro" ? "1fr" : "1fr", gap: 0 }}>
@@ -258,33 +252,6 @@ export default function TradeIdeaCard({ trade, rank, mode, isElite, locked, onAl
           <span style={{ fontSize: 9, color: "rgba(255,255,255,0.4)", fontFamily: MONO }}>R:R</span>
           <span style={{ fontSize: 11, fontWeight: 800, color: "#e0e0e0", fontFamily: MONO }}>{rr}</span>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <div style={{ flex: 1, height: 6, background: "rgba(255,255,255,0.05)", borderRadius: 3, overflow: "hidden" }}>
-            <div className="motion-meter" style={{
-              "--motion-meter-value": conviction / 100,
-              height: "100%",
-              background: `linear-gradient(90deg, ${cColor}80, ${cColor})`,
-              borderRadius: 3,
-            }} />
-          </div>
-          <span style={{ fontSize: 10, fontWeight: 700, color: cColor, fontFamily: MONO, minWidth: 32, textAlign: "right" }} data-testid={`text-conviction-${trade.asset || "card"}`}>{conviction}%</span>
-        </div>
-        {reviewFlag && (
-          <div
-            title="Raw model confidence was ≥50; the displayed value is capped at 49 while the confidence model is being recalibrated."
-            data-testid={`chip-review-${trade.asset || "card"}`}
-            style={{
-              marginTop: 6, display: "inline-block",
-              fontSize: 9, fontWeight: 700, letterSpacing: 0.6, fontFamily: MONO,
-              color: "#f59e0b", background: "rgba(245,158,11,0.10)",
-              border: "1px solid #f59e0b55", borderRadius: 3,
-              padding: "2px 6px",
-            }}
-          >
-            REVIEW
-          </div>
-        )}
-
         {mode === "pro" && (
           <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
             {trade.edge && <span style={{ fontSize: 8, color: "#00d4ff", fontFamily: MONO }}>Edge: {trade.edge} ({trade.edgeSource || "est"})</span>}
@@ -328,14 +295,20 @@ export default function TradeIdeaCard({ trade, rank, mode, isElite, locked, onAl
           </div>
         )}
 
-        {trade.flags?.length > 0 && mode === "pro" && (
-          <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 6 }}>
-            {trade.flags.map((f, i) => (
-              <span key={i} style={{ fontSize: 7, color: "#ff8c00", fontFamily: MONO, background: "rgba(255,140,0,0.08)", padding: "2px 6px", borderRadius: 3 }}>{f}</span>
-            ))}
-          </div>
-        )}
       </div>
+
+      <WhyDetails>
+          <ConvictionChain
+            raw={trade.edgePolicy?.rawConvictionPct}
+            calibrated={trade.edgePolicy?.recalibratedConvictionPct}
+            postHaircut={postHaircut}
+            minimum={trade.hardener?.convictionFloorPct}
+            factors={(trade.flags || []).map((f) => haircutNames[f]).filter(Boolean)}
+            shown={conviction}
+          />
+          {reviewFlag && <p style={{ margin: "0 0 8px" }}>Raw model confidence was ≥50; the displayed value is capped at 49 while the confidence model is being recalibrated.</p>}
+          {mode === "pro" && trade.flags?.length > 0 && <ul>{trade.flags.map((f, i) => <li key={i}>{f}</li>)}</ul>}
+      </WhyDetails>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 0, borderTop: "1px solid rgba(201,168,76,0.08)" }}>
         <button

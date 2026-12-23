@@ -6,90 +6,105 @@ id = "otoTEPN1KRYxDY_gdjOxO"
 uri = "file://clvrquant_full_code_export.txt"
 type = "text"
 title = "CLVRQuant — Full Source Code Export"
+logical_id = "30c5d01b-32b4-4a85-ae49-744ff94ad7a6"
 
 [[outputs]]
 id = "jwa6m07oCoK-2OK_Y2ChB"
 uri = "file://CLVRQuantAI_AI_Tab_Architecture.md"
 type = "text"
 title = "CLVRQuantAI AI Tab Architecture — Full Context Export"
+logical_id = "f464407f-7be3-44e1-a557-f3c149fc96be"
 
 [[outputs]]
 id = "I8CM3bjpOfs1TA10Cu3kr"
 uri = "file://exports/calibration_result.md"
 type = "text"
 title = "Calibration Result — Summary"
+logical_id = "2dc6368e-12b7-45a9-9f8b-e24161c701ea"
 
 [[outputs]]
 id = "3ujpf0Sx3YrUF9wisVPRY"
 uri = "file://exports/calibration_result.json"
 type = "unspecified"
 title = "Calibration Result — Full JSON"
+logical_id = "e1cf971e-36c1-4894-9da4-ac74e3f5fb7d"
 
 [[outputs]]
 id = "o6Jarxp3329s_Myvn7S4u"
 uri = "file://exports/calibration_reliability_bins.csv"
 type = "table"
 title = "Reliability Bins — CSV"
+logical_id = "d27dca1b-79ee-4a34-a985-ee5a7add85dd"
 
 [[outputs]]
 id = "Woc01AZK2tMP4RGqavh5O"
 uri = "file://exports/calibration_result_v2.md"
 type = "text"
 title = "Calibration Result v2 — Summary"
+logical_id = "3cad30e4-fd1c-4d5b-b740-ec443436cf32"
 
 [[outputs]]
 id = "Bb3yfpX_xpEklTndf9ohz"
 uri = "file://exports/calibration_result_v2.json"
 type = "unspecified"
 title = "Calibration Result v2 — Full JSON"
+logical_id = "0601a7d9-b80e-44a3-a542-a2cced59948b"
 
 [[outputs]]
 id = "Hxk7JpXiQDo7eGy3D9l8j"
 uri = "file://exports/calibration_reliability_bins_v2.csv"
 type = "table"
 title = "Reliability Bins v2 — CSV (raw / platt / isotonic)"
+logical_id = "ed2214f1-78fe-46e4-a603-4b6c1b0162af"
 
 [[outputs]]
 id = "9-yk8uLfi0umbf3dlyIX_"
 uri = "file://exports/signal_track_record_2026-05-18.csv"
 type = "table"
 title = "Signal Track Record (CSV — 1,107 signals)"
+logical_id = "d850a59c-f9aa-4386-bd2b-ed53f6841200"
 
 [[outputs]]
 id = "S9dNyOnxjIQICEmiwgfJS"
 uri = "file://exports/signal_track_record_2026-05-18.json"
 type = "unspecified"
 title = "Signal Track Record (JSON — full data + aggregate summary)"
+logical_id = "607c542f-8eff-49ac-9f6e-a7f50338116d"
 
 [[outputs]]
 id = "pCRvo0e8k_z1s82lmHLSA"
 uri = "file://exports/equity_curve.svg"
 type = "image"
 title = "CLVRQuant Signal Equity Curve — Backtest (1,260 resolved signals)"
+logical_id = "d09755f5-3e61-4d6a-91aa-d94f482bbd7f"
 
 [[outputs]]
 id = "XvM8Mw_z73sXS0dPoFw_G"
 uri = "file://exports/signal_trade_log.csv"
 type = "table"
 title = "Per-trade signal log — entry/exit/PnL + planned-risk% + realized R (1,260 trades)"
+logical_id = "bbf825d8-f845-4b3c-9f1f-3d66953c0a65"
 
 [[outputs]]
 id = "LmUAQNVU38u7K7LkrMdI0"
 uri = "file://exports/clvr_ai_features_code.md"
 type = "text"
 title = "CLVR AI Features — Full Source (Trade Ideas, Quant Scanner, Kronos, Ask AI, Chart AI)"
+logical_id = "5c95d602-79f9-4511-b856-cdf33a78ea8f"
 
 [[outputs]]
 id = "oj2Cr9g2YZJf96BcPtHQO"
 uri = "file://.local/exports/quant-ai-signals-source.zip"
 type = "unspecified"
 title = "Quant AI Signals — Full Source Code (41 files)"
+logical_id = "10ae484b-4ecd-46eb-a166-27197147a781"
 
 [[outputs]]
 id = "KOd-E56TzJrYH_cg98kEm"
 uri = "file://exports/clvrquantai-full-source-2026-06-10.zip"
 type = "unspecified"
 title = "CLVRQuantAI — Full Website Source (143 MB, 682 files)"
+logical_id = "b797a479-48f5-4e65-9e3c-b11bce2efd92"
 
 [[outputs]]
 id = "KrhPPb3xyQvYQREsqqvZm"
@@ -97,3 +112,88 @@ uri = "file://CLVRQuantAI_IMPLEMENTATION_READY_UPGRADES.md"
 type = "text"
 title = "CLVRQuantAI Implementation-Ready Upgrades"
 description = "Consolidated, architecture-reviewed specification for the signal-quality/universe and session-security/UI workstreams, including phased rollout, migration safeguards, and acceptance tests."
+logical_id = "89aed5a9-513e-453e-840d-49c10836af16"
+
+[[outputs]]
+id = "3p3-0vwsY4TmrhqYKlHtR"
+uri = "file://.local/exports/brief-numbers-preview.jpg"
+type = "image"
+title = "Corrected Elite Brief trade numbers"
+description = "Rendered regression preview using the three November 16 examples. No email was sent."
+logical_id = "aa3ab7e3-64b5-4e1f-87f4-c8631cc6adff"
+content_hash = "sha256:8a02b7c6fb5c1fd953148c6f50c27fea4ba582191c2e739c95fe53420b311b8a"
+size = 124289
+mtime_ms = 1794872373921
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:3de2fd41-f504-4eaf-ba65-878dcd6b576e/aa3ab7e3-64b5-4e1f-87f4-c8631cc6adff/f305dc04-a543-461b-b24d-179bce275c7b"
+storage_version_token = "1794872424731903"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "uKayZsfF9oyGVIGtGozle"
+uri = "file://generated-artifacts/weekly-update-reviewed.html"
+type = "html"
+title = "Reviewed latest-changes email preview"
+description = "Six verified shipped improvements, rendered for review. This file has not been published or emailed to subscribers."
+logical_id = "c6da3d96-3ee9-47ed-bfac-82fb0f9cdf6d"
+content_hash = "sha256:d97e05c7d4ea7cd801789be119b95721ae3acb8aaddc813e12a046d98e40d4f9"
+size = 7056
+mtime_ms = 1795123130420
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:3de2fd41-f504-4eaf-ba65-878dcd6b576e/c6da3d96-3ee9-47ed-bfac-82fb0f9cdf6d/3186fdf1-8c10-42b7-a1ab-d44e7346821d"
+storage_version_token = "1795123351712153"
+content_type = "text/html"
+
+[[outputs]]
+id = "NWoF8R1V0FJLHICQYbKmw"
+uri = "file://docs/november-20-audit-closeout.md"
+type = "text"
+title = "November audit closeout"
+description = "Status, changed files, verification and remaining blockers for all 14 findings. Preview repairs only; not yet deployed."
+logical_id = "67684836-fbb7-48d1-8a36-6df7cdd12e9a"
+content_hash = "sha256:566a2d1fbe149bfc51fce61c0ecb490fa452f328d8638b659b3c9fccc682d985"
+size = 10473
+mtime_ms = 1795195892730
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:3de2fd41-f504-4eaf-ba65-878dcd6b576e/67684836-fbb7-48d1-8a36-6df7cdd12e9a/c8680fa7-87ce-411c-bc82-725efdb2f47c"
+storage_version_token = "1795195946441670"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "4oq7sfuBuDGR1g1D5yn_N"
+uri = "file://.local/reports/november-audit-release.md"
+type = "text"
+title = "Verified live audit release"
+description = "GitHub/Railway release evidence, verification scope, and the three remaining limitations."
+logical_id = "3220a361-ab52-4c9f-a10b-bd66db5a1d81"
+content_hash = "sha256:9d11695fbc8b63f0131449e3090d614889b3ae0f32e023e719c94b35ed332fcb"
+size = 2926
+mtime_ms = 1795197021210
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:3de2fd41-f504-4eaf-ba65-878dcd6b576e/3220a361-ab52-4c9f-a10b-bd66db5a1d81/631692e4-ec40-47cc-a3df-40c7bda89d44"
+storage_version_token = "1795197052406966"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "ktG4VYnCj92w9MTyRj1rJ"
+uri = "file://generated-artifacts/oil-intelligence-closeout.html"
+type = "html"
+title = "Oil intelligence: all 28 requirements and verification results"
+description = "Verified features, 35 passing checks, source-access limits and unfinished integrations. Partial implementation; not deployed."
+logical_id = "07c63c41-67c3-43cc-a460-72cab8301568"
+content_hash = "sha256:8393784133375faf0837d4839df67740f998fbb8536122bcdc6e7f60315c456f"
+size = 25157
+mtime_ms = 1795671845605
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:3de2fd41-f504-4eaf-ba65-878dcd6b576e/07c63c41-67c3-43cc-a460-72cab8301568/7b1518ae-ffb7-40f1-a612-51930d74ac2e"
+storage_version_token = "1795671878514728"
+content_type = "text/html"
+
+[[outputs]]
+id = "67NUV2qnJe3mkqKzHcY6h"
+uri = "file://generated-artifacts/non-bloomberg-oil-sources.html"
+type = "html"
+title = "Verified non-Bloomberg oil sources"
+description = "Connected EIA source contracts, live monthly/OPEC figures, publication dates, safeguards and verification results. Not deployed."
+logical_id = "cbf372ce-0c67-4c32-a3b9-8d0e4d9de041"
+content_hash = "sha256:07d72515fea5af32acf9129df195aa79062cc54b52f86219e4b6efebc916dd02"
+size = 7590
+mtime_ms = 1795673231550
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:3de2fd41-f504-4eaf-ba65-878dcd6b576e/cbf372ce-0c67-4c32-a3b9-8d0e4d9de041/1be138f8-ab6c-4079-a906-b2a770e2f154"
+storage_version_token = "1795673257883880"
+content_type = "text/html"

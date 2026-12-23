@@ -44,6 +44,7 @@ import { authorizeEliteMonitor } from "./lib/eliteMonitorAccess";
 import { shouldCacheAiAnalysis } from "./lib/aiAnalysisCache";
 import { releaseIdentity, TRADE_IDEA_POLICY_REVISION } from "./lib/releaseIdentity";
 import { parseTradeIdeasCandidates } from "../shared/tradeIdeasResponse.js";
+import { resolveSignInEmail, developmentIdentityAllowed } from "./lib/developmentAdminLogin";
 import { tradeIdeaConvictionMinimumPct, researchIdea, selectResearchIdeas, isResearchIdea, type ResearchIdea } from "./lib/tradeIdeaEvaluation";
 import { clampAiText, serializeAiRequest, describeAiProviderFailure } from "./lib/aiRequestEncoding";
 import multerLib from "multer";
@@ -2368,17 +2369,16 @@ export async function registerRoutes(
     for (const sym of CRYPTO_SYMS) {
       const hl = hlData[sym];
       if (hl && hl.perpPrice > 0) {
-        const base = CRYPTO_BASE[sym];
         result[sym] = {
           price: hl.perpPrice,
-          chg: base ? +((hl.perpPrice - base) / base * 100).toFixed(2) : 0,
+          chg: hl.dayChg,
           funding: hl.funding,
           oi: hl.oi,
           volume: hl.volume,
           live: true,
         };
       } else {
-        result[sym] = { price: CRYPTO_BASE[sym], chg: 0, funding: 0, oi: 0, volume: 0, live: false };
+        result[sym] = { price: CRYPTO_BASE[sym], chg: null, funding: 0, oi: 0, volume: 0, live: false };
       }
     }
     res.json(result);
@@ -4531,12 +4531,54 @@ Output JSON only, no prose, no code fences.`;
             }
           }
 
+          // ── Verified daily candle history, token unlocks & platform signals engine ──
+          // Injected upfront when the user supplied an asset so Claude has exact
+          // verified facts; also reused in post-processing so we never double-fetch.
+          let preDailyCandles: any[] = [];
+          let preTokenUnlock: any = null;
+          let preEngineSignal: any = null;
+          let verifiedContextBlock = "";
+          if (asset) {
+            try {
+              const {
+                fetchHyperliquidDailyCandles,
+                formatCandleHistoryPromptBlock,
+              } = await import("./lib/chartAiHistoryVerifier");
+              const { fetchVerifiedTokenUnlock } = await import("./lib/chartAiTokenUnlocks");
+              const { fetchPlatformEngineSignal } = await import("./lib/chartAiEngineConflict");
+              const [cRes, uRes] = await Promise.all([
+                fetchHyperliquidDailyCandles(asset, 120).catch(() => []),
+                fetchVerifiedTokenUnlock(asset).catch(() => null),
+              ]);
+              preDailyCandles = cRes;
+              preTokenUnlock = uRes;
+              if (preDailyCandles.length > 0) {
+                preEngineSignal = await fetchPlatformEngineSignal(asset, { candles: preDailyCandles }).catch(() => null);
+              }
+              const parts: string[] = [];
+              if (preDailyCandles.length > 0) {
+                parts.push(formatCandleHistoryPromptBlock(asset, preDailyCandles));
+              }
+              if (preTokenUnlock?.verified) {
+                parts.push(`VERIFIED TOKEN UNLOCK (cite named source(s) verbatim — never invent a different number): ${preTokenUnlock.summary}`);
+              }
+              if (preEngineSignal) {
+                parts.push(`PLATFORM SIGNALS ENGINE VERDICT: ${preEngineSignal.label}. If your call disagrees, note the contrast between daily trend/momentum scoring and chart structure/catalysts.`);
+              }
+              if (parts.length > 0) {
+                verifiedContextBlock = "\n\n═══ VERIFIED PLATFORM DATA ═══\n" + parts.join("\n") + "\n";
+              }
+            } catch (e: any) {
+              console.warn("[chart-ai] verified context fetch failed (fail-open):", e?.message);
+            }
+          }
+
           const system = `You are an elite quantitative technical analyst for CLVRQuantAI. Analyze the attached chart and return ONLY a JSON object — no prose, no markdown fences, no explanation outside the JSON.
 
 Context:
 - Trading horizon: ${horizon}
 - Asset (user-provided): ${assetLabel}
-- Current UTC time: ${nowIso}${cachedNewsBlock}${inAppNewsBlock}${execContextBlock}${indicatorsBlock}${alphaDeskChartBlock ? `\n\nSUPPLEMENTAL CROSS-ASSET CONTEXT:\n${alphaDeskChartBlock}` : ""}${execEligibleNote ? "\n\n" + execEligibleNote : ""}
+- Current UTC time: ${nowIso}${cachedNewsBlock}${inAppNewsBlock}${execContextBlock}${indicatorsBlock}${verifiedContextBlock}${alphaDeskChartBlock ? `\n\nSUPPLEMENTAL CROSS-ASSET CONTEXT:\n${alphaDeskChartBlock}` : ""}${execEligibleNote ? "\n\n" + execEligibleNote : ""}
 
 ═══ MANDATORY ANALYSIS CHECKLIST — complete EVERY step before deciding ═══
 
@@ -4584,7 +4626,8 @@ Step 7 — NO-TRADE RULE. If the chart is unreadable, ambiguous, mid-range chop,
   ],
   "rr_tp1": <number>,
   "rr_tp2": <number>,
-  "risk_reward": <number>,
+  "rr_tp3": <number>,
+  "risk_reward": <number — MUST equal rr_tp1, computed as |TP1 - entry| / |stop_loss - entry|>,
   "time_horizon_minutes": <integer>,
   "hard_exit_timer_minutes": <integer>,
   "indicators": {
@@ -4676,6 +4719,29 @@ Step 7 — NO-TRADE RULE. If the chart is unreadable, ambiguous, mid-range chop,
           const validDirs = ["long", "short", "no_trade"];
           if (!analysis || typeof analysis !== "object" || !validDirs.includes(analysis.direction)) {
             return res.status(502).json({ error: "AI response failed validation. Try again." });
+          }
+
+          // ── Deterministic R:R math, pre-render self-check, unlock cross-check,
+          //    historical candle verification, and signals-engine conflict check ──
+          try {
+            const { finalizeChartAiAnalysis } = await import("./lib/chartAiPostProcess");
+            const finalized = await finalizeChartAiAnalysis(analysis, {
+              assetHint: asset,
+              dailyCandles: preDailyCandles.length > 0 ? preDailyCandles : null,
+              tokenUnlock: preTokenUnlock,
+              engineSignal: preEngineSignal,
+            });
+            if (finalized.blocked) {
+              return res.status(422).json({
+                error: "Swing call blocked by R:R self-check mismatch. Try again.",
+                code: "CHART_AI_RR_MISMATCH",
+                reason: finalized.blockReason,
+                mismatches: finalized.selfCheck.mismatches,
+              });
+            }
+            analysis = finalized.analysis;
+          } catch (e: any) {
+            console.error("[chart-ai] post-process failed:", e?.message);
           }
 
           // ── Empirical confidence warning (June 2026) ─────────────────────────
@@ -4776,7 +4842,7 @@ Step 7 — NO-TRADE RULE. If the chart is unreadable, ambiguous, mid-range chop,
             // Lightweight asset-class heuristic (best-effort; default unknown)
             const assetClass = (() => {
               const t = ticker;
-              if (/^(BTC|ETH|SOL|XRP|DOGE|ADA|BNB|AVAX|MATIC|DOT|LINK)/.test(t) || /USDT$|USDC$|PERP$/.test(t)) return "perp";
+              if (/^(BTC|ETH|SOL|XRP|DOGE|ADA|BNB|AVAX|MATIC|DOT|LINK|STRK|ARB|OP|SUI|APT|SEI|TIA|HYPE|ENA|WLD|JUP|PYTH|ONDO|ZRO|ZK|EIGEN)/.test(t) || /USDT$|USDC$|PERP$/.test(t)) return "perp";
               if (/^(EUR|GBP|USD|JPY|AUD|NZD|CAD|CHF)(EUR|GBP|USD|JPY|AUD|NZD|CAD|CHF)$/.test(t.replace(/[/]/g, ""))) return "fx";
               if (/^(XAU|XAG|CL|GC|NG|SI|HG|PL|PA|ZC|ZW|ZS|BZ)/.test(t)) return "commodity";
               if (/^[A-Z.]{1,5}$/.test(t)) return "equity";
@@ -13315,12 +13381,13 @@ Detect the dominant K-line pattern, generate probabilistic 5-candle forecast tra
   });
 
   app.post("/api/auth/signin", authLimiter, async (req, res) => {
-    const { email, password } = req.body;
+    const email = resolveSignInEmail(req.body.email);
+    const { password } = req.body;
     if (!email || !email.includes("@")) return res.status(400).json({ error: "Valid email required" });
     if (!password) return res.status(400).json({ error: "Password required" });
     try {
       const user = await storage.getUserByEmail(email.toLowerCase().trim());
-      if (!user) return res.status(401).json({ error: "Invalid email or password" });
+      if (!user || !developmentIdentityAllowed(user.email)) return res.status(401).json({ error: "Invalid email or password" });
       const valid = await bcrypt.compare(password, user.password);
       if (!valid) return res.status(401).json({ error: "Invalid email or password" });
       await pool.query("UPDATE users SET last_login_at = NOW() WHERE id = $1", [user.id]);

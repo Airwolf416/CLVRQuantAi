@@ -71,7 +71,7 @@ export async function runHlTick(onPricesUpdated: () => void, deps: HlTickDeps = 
     const prevDayPx = parseFloat(ctxs[i]?.prevDayPx || 0) * scale;
     const dayChg    = prevDayPx > 0
       ? +((markPx - prevDayPx) / prevDayPx * 100).toFixed(2)
-      : 0;
+      : null;
 
     hlData[appName] = {
       funding:   +(parseFloat(ctxs[i]?.funding     || 0) * 100).toFixed(4),

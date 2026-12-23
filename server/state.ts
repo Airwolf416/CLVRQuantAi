@@ -16,7 +16,7 @@ export const hlData: Record<string, {
   oi: number;
   perpPrice: number;
   volume: number;
-  dayChg: number;
+  dayChg: number | null;
   ts?: number;
 }> = {};
 

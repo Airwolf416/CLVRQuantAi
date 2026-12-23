@@ -11,12 +11,13 @@
 - [Replit-purchased domain DNS](replit-purchased-domain-dns.md) — registrar nameservers do not imply a direct account; DNS UI may be publish-gated even when Railway is the real host.
 - [AI analyze cache key](ai-analyze-cache-key.md) — /api/ai/analyze caches on a truncated system+message hash only; new output-affecting inputs (history, etc.) are ignored on cache hits unless folded into the key.
 - [Deploy / push pipeline](deploy-pipeline.md) — prod = Railway auto-deploy on push to GitHub main; main agent blocked from ALL git incl rm .git/*.lock; Project-Task pushes did NOT move the remote — always verify with git ls-remote.
+- [Live release verification](live-release-verification.md) — successful CI and HTTP 200 do not prove the running revision; verify image identity and effective policy before claiming a fix is live.
 - [GitHub API push (bypass jammed local git)](github-api-push.md) — when git push stalls (143MB LFS pre-push hook + stale .git/*.lock + diverged) and task pushes don't land, push the file delta via the Git Data API with GITHUB_PAT; verify via git ls-remote.
 - [Pushing workflow files to GitHub](github-push-workflow-scope.md) — needs a PAT with `workflow` scope (stored as `GITHUB_PAT`); connector token can't; run push via bash (not the code_execution sandbox), and ignore the stale local origin/main ref.
 - [Docker build in Replit dev](docker-build-in-replit-dev.md) — full `docker build` OOM-kills here (7.7GB, throttled); .cache/.pythonlibs bloat context. Verify via `docker build --check` + small-context partial build; defer full build to GitHub Actions.
 - [CI deploy npm exit-handler failure](ci-deploy-npm-exit-handler.md) — GHA "Build and Deploy" Docker build failed at `npm install` with "Exit handler never called!" (npm 10.9.x bug), NOT OOM; fix = pin `npm@11.16.0` in Dockerfile build stage.
 - [Replit lockfile mirror URLs break CI](replit-mirror-urls-ci.md) — Replit bakes `package-firewall.replit.local` "resolved" URLs into package-lock.json; ENOTFOUND on GHA/Docker; rewrite host → registry.npmjs.org (integrity unchanged); also pin npm in any `npm ci` workflow.
-- [initDb column reconciliation](initdb-column-reconcile.md) — schema.ts column adds/renames don't migrate live DBs; mirror each with an idempotent `ADD COLUMN IF NOT EXISTS` in initDb.
+- [Existing database compatibility](initdb-column-reconcile.md) — CREATE IF NOT EXISTS does not reconcile columns or widen legacy key limits; type changes need an authorized migration.
 - [Guard before persist](guard-before-persist.md) — response-level repair guards still leak via DB rows persisted earlier in the handler; guard must sit above ALL sinks + read-time repair for legacy rows.
 - [Curl-testing auth-gated routes](curl-auth-testing.md) — Secure session cookie is dropped over plain-http curl; use the signin bearer token; in-memory rate limiters reset on workflow restart.
 - [applySignalHardening caller propagation](signal-hardening-caller-propagation.md) — shared gate RETURNS levels (doesn't mutate); all 3 callers must echo back any newly-mutated field or it's silently dropped.
@@ -29,3 +30,6 @@
 - [Dashboard motion policy](ui-motion-policy.md) — live updates must not shift layout; Trade Ideas should show honest, professional thinking feedback.
 - [Local morning briefs](brief-delivery-policy.md) — subscriber-local 6 AM delivery, editable time zones, weekend-aware summaries, and conservative Eastern defaults.
 - [AI request Unicode failures](ai-request-unicode.md) — truncated emoji can pass Node JSON parsing but trigger Anthropic “unexpected end of hex escape”; validate Unicode at transport.
+- [xyz signals scope](xyz-signal-scope.md) — user chose a separate daily scorer, not a crypto replacement; keep candle loading independent of live marks.
+- [AI output evaluation boundary](ai-output-evaluation-boundary.md) — permissive browser JSON extraction must never display or log candidates skipped by server evaluation.
+- [Email request idempotency](email-request-idempotency.md) — freeze retry payloads, verify the provider header, and stop ambiguous retries before key retention expires.

@@ -35,4 +35,12 @@ Treat the empirical conviction band as a selection-score scale, not a calibrated
 
 **Why:** Rejecting ordinary crypto at raw conviction >=50 while requiring >=50 after multiplicative deductions makes the accepted set empty. Repeated “no setups” in that configuration is a structural policy conflict, not evidence that markets lack opportunities. Historical cohort findings alone also do not establish the profitability of newly admitted live candidates.
 
-**How to apply:** Keep empirical and standard score scales explicit. When the crypto tail rule applies, use its existing cohort's lower boundary for the post-deduction check; preserve deductions and the upper-tail veto. Keep the standard floor for other assets, exempt PREFERRED verdicts, and disabled-tail mode. Test viable LONG/SHORT cases alongside below-floor, high-tail, missing-data, chase/crowding, and invalid-score rejections before releasing.
+**How to apply:** Keep empirical and standard score scales explicit. In scanners retaining the empirical policy, use its existing cohort's lower boundary for the post-deduction check; preserve deductions and the upper-tail veto. Keep the standard floor for other assets, exempt PREFERRED verdicts, and disabled-tail mode. Test viable LONG/SHORT cases alongside below-floor, high-tail, missing-data, chase/crowding, and invalid-score rejections before releasing. The owner subsequently specified a different Trade Ideas-only floor: Alpha Desk Risk-Off SHORT at 30%, all other directions/regimes at 50%, with rejected candidates visible as non-approved research. Do not propagate that override to Kronos or other scanners.
+
+## Trade Ideas research scope
+
+The owner explicitly wants below-gate Trade Ideas displayed instead of hidden, without changing the crypto table, Elite Brief, Market Commentary, or receptionist.
+
+**Why:** The user requested visibility into evaluated candidates, not permission to treat rejected plans as approved signals. The Trade Ideas-only floor intentionally differs from the older empirical cohort policy.
+
+**How to apply:** Preserve rejection reasons and distinguish research from passing cards in the response, UI, logging, and alerts. Read the minimum's regime from existing Alpha Desk risk tone without rewriting its detector; keep conviction computations and deductions unchanged.
